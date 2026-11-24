@@ -17,6 +17,7 @@ import RollCallPage from './pages/RollCallPage';
 import FeesPage from './pages/FeesPage';
 import DevicesPage from './pages/DevicesPage';
 import InvitePage from './pages/InvitePage';
+import InvitationPage from './pages/InvitationPage';
 import KioskPage from './pages/KioskPage';
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/kiosk" element={<KioskPage />} />
+          <Route path="/i/:token" element={<InvitationPage />} />
           <Route path="/" element={<RequireAuth><OrgListPage /></RequireAuth>} />
           <Route path="/new" element={<RequireAuth><WizardPage /></RequireAuth>} />
           <Route path="/o/:slug/members" element={<RequireAuth><MembersPage /></RequireAuth>} />

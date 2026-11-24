@@ -62,8 +62,9 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
   const active = useMemo(() => attendees.filter((a) => !a.removed_at), [attendees]);
   const unassigned = useMemo(() => active.filter((a) => a.table_no === null), [active]);
   const seatsAt = (tableNo: number): number => seatsUsed(byTable.get(tableNo) ?? []);
+  // 回覆不克出席：保留桌次，只在名字後標示，座位由工作人員決定要不要釋出
   const nameWithCompanions = (a: Attendee): string =>
-    (a.companions ?? 0) > 0 ? `${attendeeName(a)}＋${a.companions}` : attendeeName(a);
+    `${(a.companions ?? 0) > 0 ? `${attendeeName(a)}＋${a.companions}` : attendeeName(a)}${a.rsvp_status === 'declined' ? '（不克出席）' : ''}`;
 
   const byTable = useMemo(() => {
     const map = new Map<number, Attendee[]>();

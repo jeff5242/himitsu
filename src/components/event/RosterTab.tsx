@@ -6,7 +6,7 @@ import GuestImportCard from './GuestImportCard';
 import ImportByCategoryCard from './ImportByCategoryCard';
 import GuestDetailEditor from './GuestDetailEditor';
 import { isVegetarian } from '../../lib/seats';
-import { ATTENDEE_SEARCH_PLACEHOLDER, matchesAttendeeQuery } from '../../lib/attendeeSearch';
+import { ATTENDEE_SEARCH_PLACEHOLDER, matchesAttendeeQuery, RSVP_LABELS } from '../../lib/attendeeSearch';
 import { useOrgFeatures } from '../../hooks/useOrgFeatures';
 import { KIND_LABELS, STATUS_LABELS } from '../../lib/labels';
 import type { Attendee, MembershipStatus, Organization, OrgEvent } from '../../lib/types';
@@ -107,6 +107,12 @@ export default function RosterTab({ org, event, attendees, canWrite, onChanged }
             {(attendee.companions ?? 0) > 0 && (
               <span className="text-xs rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-sky-700">
                 攜伴 {attendee.companions}
+              </span>
+            )}
+            {attendee.rsvp_status && (
+              <span className={`text-xs rounded-full border px-2 py-0.5 ${attendee.rsvp_status === 'declined'
+                ? 'border-red-200 bg-red-50 text-red-700' : 'border-green-200 bg-green-50 text-green-700'}`}>
+                {RSVP_LABELS[attendee.rsvp_status]}
               </span>
             )}
             {attendee.table_no !== null && (

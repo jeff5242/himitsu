@@ -58,6 +58,11 @@ export interface MockState {
   orgSettings?: { org_id: string; key: string; value: unknown }[];
   catalog?: Record<string, unknown>[];
   settingValues?: Record<string, unknown>;
+  /** L28 邀請卡：卡片列、公開報名、get_invitation 回應 */
+  invitation?: Record<string, unknown> | null;
+  registrations?: Record<string, unknown>[];
+  invitationView?: Record<string, unknown>;
+  rpcResults?: Record<string, unknown>;
 }
 
 /** PostgREST 查詢參數 `col=eq.value` 取值 */
@@ -147,6 +152,18 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       state.attendees = state.attendees.map((a) => (a.id === id
         ? { ...a, called_at: isCalled ? '2027-01-08T04:00:00Z' : null } : a));
       return json({ ok: true });
+    }
+    if (path === '/rest/v1/event_invitations') {
+      if (method === 'POST') {
+        state.invitation = { public_token: 'pub-tok', ...(state.invitation ?? {}), ...body() };
+        return json([state.invitation]);
+      }
+      return one(state.invitation ? [state.invitation] : []);
+    }
+    if (path === '/rest/v1/event_registrations') return json(state.registrations ?? []);
+    if (path === '/rest/v1/rpc/get_invitation') return json(state.invitationView ?? { ok: false, error: 'not_found' });
+    for (const fn of ['submit_rsvp', 'submit_registration', 'approve_registration', 'reject_registration']) {
+      if (path === `/rest/v1/rpc/${fn}`) return json(state.rpcResults?.[fn] ?? { ok: true });
     }
     if (path === '/rest/v1/rpc/undo_checkin') return json({ ok: true });
     if (path === '/rest/v1/rpc/add_walkin') return json({ ok: true });
