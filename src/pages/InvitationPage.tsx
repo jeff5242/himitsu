@@ -41,7 +41,8 @@ export default function InvitationPage() {
     setIsSubmitting(true);
     setSubmitError(null);
     const common = { p_token: token, p_attending: draft.isAttending, p_companions: draft.companions,
-      p_diet: draft.diet || null, p_mobile: draft.mobile || null, p_title: draft.title || null, p_note: draft.note || null };
+      p_diet: draft.diet || null, p_mobile: draft.mobile || null, p_title: draft.title || null, p_note: draft.note || null,
+      p_shuttle: draft.isAttending ? draft.needsShuttle : null };
     const { data, error } = view.kind === 'personal'
       ? await supabase.rpc('submit_rsvp', common)
       : await supabase.rpc('submit_registration', { ...common, p_name: draft.name, p_org: draft.org || null });

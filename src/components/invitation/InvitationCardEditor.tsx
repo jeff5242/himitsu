@@ -19,7 +19,7 @@ interface InvitationCardEditorProps {
 const inputClass = 'w-full rounded border border-stone-300 px-3 py-2 text-sm';
 const EMPTY: CardDraft = {
   is_enabled: false, is_public_open: false, headline: null, greeting: null, hero_image_url: null,
-  map_url: null, agenda: null, contact: null, deadline: null, show_table: false,
+  map_url: null, agenda: null, contact: null, deadline: null, show_table: false, line_oa_url: null,
 };
 
 function toDraft(card: InvitationCard | null): CardDraft {
@@ -36,7 +36,7 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
   const [message, setMessage] = useState<{ isError: boolean; text: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const set = <K extends keyof CardDraft>(key: K, value: CardDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
-  const text = (key: 'headline' | 'greeting' | 'hero_image_url' | 'map_url' | 'agenda' | 'contact') => ({
+  const text = (key: 'headline' | 'greeting' | 'hero_image_url' | 'map_url' | 'agenda' | 'contact' | 'line_oa_url') => ({
     value: draft[key] ?? '',
     onChange: (e: { target: { value: string } }) => set(key, e.target.value === '' ? null : e.target.value),
     disabled: !canWrite,
@@ -44,7 +44,7 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    for (const [key, label] of [['hero_image_url', '主視覺圖片網址'], ['map_url', '地圖連結']] as const) {
+    for (const [key, label] of [['hero_image_url', '主視覺圖片網址'], ['map_url', '地圖連結'], ['line_oa_url', 'LINE 官方帳號連結']] as const) {
       const value = draft[key];
       if (value && !isHttpsUrl(value)) { setMessage({ isError: true, text: `${label}必須是 https:// 開頭的網址` }); return; }
     }
@@ -54,6 +54,7 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
       headline: blankToNull(draft.headline ?? ''), greeting: blankToNull(draft.greeting ?? ''),
       hero_image_url: blankToNull(draft.hero_image_url ?? ''), map_url: blankToNull(draft.map_url ?? ''),
       agenda: blankToNull(draft.agenda ?? ''), contact: blankToNull(draft.contact ?? ''),
+      line_oa_url: blankToNull(draft.line_oa_url ?? ''),
     });
     setIsSaving(false);
     setMessage(error ? { isError: true, text: error } : { isError: false, text: '已儲存邀請卡' });
@@ -74,6 +75,7 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
         <input {...text('map_url')} placeholder="地圖連結（https://…；空白時用地點自動搜尋）" className={inputClass} />
         <textarea {...text('agenda')} placeholder={'活動流程，一行一項，例：\n11:00 貴賓報到\n11:30 午宴開始'} maxLength={2000} rows={4} className={inputClass} />
         <input {...text('contact')} placeholder="聯絡窗口，例：煜軒 0912-345-678" maxLength={200} className={inputClass} />
+        <input {...text('line_oa_url')} placeholder="LINE 官方帳號加好友連結（https://lin.ee/…，選填）" className={inputClass} />
         <label className="block text-sm">回覆截止（台灣時間，空白＝不截止）
           <input type="datetime-local" value={toTaipeiInput(draft.deadline)} disabled={!canWrite}
             onChange={(e) => set('deadline', fromTaipeiInput(e.target.value))} className={inputClass} />

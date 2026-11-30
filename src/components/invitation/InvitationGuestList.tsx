@@ -67,6 +67,7 @@ export default function InvitationGuestList({ event, attendees, isEnabled }: Inv
               </span>
               {status === 'attending' && (a.companions ?? 0) > 0 && <span className="text-xs text-sky-700">攜伴 {a.companions}</span>}
               {status === 'attending' && a.diet && <span className="text-xs text-stone-500">{a.diet}</span>}
+              {status === 'attending' && a.needs_shuttle && <span className="text-xs text-violet-700">🚌 接駁</span>}
               {a.rsvp_at && <span className="text-xs text-stone-400">{formatTaipeiDateTime(a.rsvp_at)}</span>}
               {a.rsvp_note && <span className="text-xs text-stone-500">「{a.rsvp_note}」</span>}
               <span className="ml-auto">

@@ -21,6 +21,8 @@ export interface InvitationCard {
   contact: string | null;
   deadline: string | null;
   show_table: boolean;
+  /** LINE 官方帳號加好友連結（https://lin.ee/…） */
+  line_oa_url: string | null;
 }
 
 /** get_invitation 回傳（貴賓看到的內容） */
@@ -30,11 +32,12 @@ export interface InvitationView {
   is_closed: boolean;
   org: { name: string; logo_url: string | null; theme: Record<string, unknown> | null };
   event: { name: string; starts_at: string | null; venue: string | null };
-  card: Pick<InvitationCard, 'headline' | 'greeting' | 'hero_image_url' | 'map_url' | 'agenda' | 'contact' | 'deadline' | 'show_table'>;
+  card: Pick<InvitationCard, 'headline' | 'greeting' | 'hero_image_url' | 'map_url' | 'agenda' | 'contact' | 'deadline' | 'show_table'>
+    & { line_oa_url?: string | null };
   guest: {
     name: string; org: string | null; title: string | null; mobile_masked: string | null;
     diet: string | null; companions: number; rsvp_status: 'attending' | 'declined' | null;
-    rsvp_note: string | null; table_no: number | null;
+    rsvp_note: string | null; table_no: number | null; needs_shuttle?: boolean;
   } | null;
 }
 

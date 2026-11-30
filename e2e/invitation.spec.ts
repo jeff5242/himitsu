@@ -62,7 +62,10 @@ test('名單與桌次顯示回覆狀態；不克出席保留桌次', async ({ pa
   await mockSupabase(page, state);
   await loginAs(page);
   await page.goto('/o/miwu/events/ev-1');
-  await expect(page.getByText('不克出席', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '不出席 1' })).toBeVisible();
+  await page.getByRole('button', { name: '不出席 1' }).click();
+  await expect(page.getByText('回覆不克出席', { exact: true })).toBeVisible();
+  await expect(page.getByText('桌 1（保留中）')).toBeVisible();
   await page.getByRole('button', { name: '桌次' }).click();
   await page.getByRole('button', { name: '清單' }).click();
   await expect(page.getByText('李總（不克出席）').first()).toBeVisible();
@@ -90,7 +93,7 @@ test('貴賓專屬連結：看到卡片與本人資料，回覆出席＋攜伴�
   await expect(page.getByText('已登記出席，攜伴 1 位。')).toBeVisible();
   expect(state.rpcBodies?.['/rest/v1/rpc/submit_rsvp']).toEqual([{
     p_token: 'tok-wang', p_attending: true, p_companions: 1, p_diet: '素', p_mobile: '0922-111-222',
-    p_title: '董事長', p_note: null }]);
+    p_title: '董事長', p_note: null, p_shuttle: false }]);
   await page.screenshot({ path: test.info().outputPath('invitation-guest.png'), fullPage: true });
 });
 
@@ -116,7 +119,7 @@ test('公開報名：必填姓名與手機，送出後進待確認', async ({ pa
   await expect(page.getByText('已登記不克出席。 主辦單位確認後會與您聯繫。')).toBeVisible();
   expect(state.rpcBodies?.['/rest/v1/rpc/submit_registration']).toEqual([{
     p_token: 'pub-tok', p_attending: false, p_companions: 0, p_diet: null, p_mobile: '0933444555',
-    p_title: null, p_note: null, p_name: '張班長', p_org: '大橋產銷班' }]);
+    p_title: null, p_note: null, p_shuttle: null, p_name: '張班長', p_org: '大橋產銷班' }]);
 });
 
 test('邀請未開放時顯示說明，不顯示表單', async ({ page }) => {
@@ -165,4 +168,35 @@ test('團隊邀請頁：登入信額度用完時改用密碼登入', async ({ pa
   await page.getByRole('button', { name: '密碼登入' }).click();
   await expect(page.getByText('登入失敗：Email 或密碼不正確')).toBeVisible();
   expect(tokenBodies).toEqual([expect.objectContaining({ email: 'joshncarol@gmail.com', password: 'wrong-pass' })]);
+});
+
+test('貴賓回覆可勾需要接駁；卡片顯示 LINE 官方帳號按鈕', async ({ page }) => {
+  const view = { ...VIEW, card: { ...VIEW.card, line_oa_url: 'https://lin.ee/miwu' } };
+  const state = { ...base(), invitationView: view };
+  await mockSupabase(page, state);
+  await page.goto('/i/tok-wang');
+  await expect(page.getByRole('link', { name: /加入 米屋智農 LINE 官方帳號/ })).toHaveAttribute('href', 'https://lin.ee/miwu');
+  await page.getByRole('button', { name: '✓ 出席' }).click();
+  await page.getByLabel('🚌 需要接駁').check();
+  await page.getByRole('button', { name: '送出回覆' }).click();
+  await expect(page.getByText('🙏 感謝您的回覆')).toBeVisible();
+  expect(state.rpcBodies?.['/rest/v1/rpc/submit_rsvp']?.[0]).toMatchObject({ p_attending: true, p_shuttle: true });
+});
+
+test('公開報名可以一次全部確認加入名單', async ({ page }) => {
+  const state = base();
+  state.invitation = { event_id: 'ev-1', org_id: 'org-1', is_enabled: true, is_public_open: true, public_token: 'pub-tok',
+    headline: null, greeting: null, hero_image_url: null, map_url: null, agenda: null, contact: null, deadline: null,
+    show_table: false, line_oa_url: null };
+  const reg = (id: string, name: string) => ({ id, name, org_name: null, title: null, mobile: '0933444555', attending: true,
+    companions: 0, diet: null, note: null, needs_shuttle: id === 'reg-1', status: 'pending', created_at: '2026-12-01T02:00:00Z' });
+  state.registrations = [reg('reg-1', '張班長'), reg('reg-2', '林組長')];
+  await mockSupabase(page, state);
+  await loginAs(page);
+  await page.goto('/o/miwu/events/ev-1');
+  await page.getByRole('button', { name: '邀請卡' }).click();
+  await expect(page.getByText('出席・接駁')).toBeVisible();
+  await page.getByRole('button', { name: '全部確認加入名單（2 筆）' }).click();
+  await expect(page.getByText('已確認 2 筆')).toBeVisible();
+  expect(state.rpcBodies?.['/rest/v1/rpc/approve_registration']).toEqual([{ p_id: 'reg-1' }, { p_id: 'reg-2' }]);
 });

@@ -50,6 +50,12 @@ export default function InvitationCardView({ view, accent }: InvitationCardViewP
           </section>
         )}
         {card.contact && <p className="text-sm text-stone-600">聯絡窗口：{card.contact}</p>}
+        {card.line_oa_url && (
+          <a href={card.line_oa_url} target="_blank" rel="noreferrer"
+            className="flex items-center justify-center gap-2 rounded-2xl bg-[#06C755] px-4 py-3 font-bold text-white">
+            加入 {org.name} LINE 官方帳號，接收活動通知
+          </a>
+        )}
         {card.deadline && (
           <p className="text-sm text-stone-600">請於 <b>{formatTaipeiDateTime(card.deadline)}</b> 前回覆。</p>
         )}

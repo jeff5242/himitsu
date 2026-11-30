@@ -2,9 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { decodeCsvBytes, parseCsv, parseGuestCsv, planGuestImport } from './guestCsv';
 import type { GuestRow } from './guestCsv';
 
-const EXTRA = { title: null, mobile: null, diet: null, companions: 0, rollCall: false };
+const EXTRA = { title: null, mobile: null, diet: null, companions: 0, rollCall: false, needsShuttle: false, note: null };
 const row = (name: string, overrides: Partial<GuestRow> = {}): GuestRow => ({
-  line: 2, name, org: null, tag: null, tableNo: null, ...EXTRA, ...overrides,
+  line: 2, seqNo: null, name, org: null, tag: null, tableNo: null, ...EXTRA, ...overrides,
 });
 
 describe('decodeCsvBytes', () => {
@@ -38,8 +38,8 @@ describe('parseGuestCsv', () => {
 
     expect(result.errors).toEqual([]);
     expect(result.rows).toEqual([
-      { line: 2, name: '王小明', org: '米屋智農', tag: '貴賓', tableNo: 3, ...EXTRA },
-      { line: 3, name: '陳大華', org: '後壁', tag: '農民', tableNo: null, ...EXTRA },
+      { line: 2, seqNo: null, name: '王小明', org: '米屋智農', tag: '貴賓', tableNo: 3, ...EXTRA },
+      { line: 3, seqNo: null, name: '陳大華', org: '後壁', tag: '農民', tableNo: null, ...EXTRA },
     ]);
   });
 
@@ -50,7 +50,7 @@ describe('parseGuestCsv', () => {
 
   test('only 姓名 is required; other columns may be absent', () => {
     const result = parseGuestCsv('姓名\n王小明');
-    expect(result.rows).toEqual([{ line: 2, name: '王小明', org: null, tag: null, tableNo: null, ...EXTRA }]);
+    expect(result.rows).toEqual([{ line: 2, seqNo: null, name: '王小明', org: null, tag: null, tableNo: null, ...EXTRA }]);
   });
 
   test('reports a missing 姓名 header', () => {
@@ -61,7 +61,7 @@ describe('parseGuestCsv', () => {
 
   test('skips blank lines and trims whitespace', () => {
     const result = parseGuestCsv('姓名,單位\n  王小明  , 米屋 \n,\n\n');
-    expect(result.rows).toEqual([{ line: 2, name: '王小明', org: '米屋', tag: null, tableNo: null, ...EXTRA }]);
+    expect(result.rows).toEqual([{ line: 2, seqNo: null, name: '王小明', org: '米屋', tag: null, tableNo: null, ...EXTRA }]);
   });
 
   test('reports rows with an empty name, a bad table number or an over-long tag', () => {
@@ -155,5 +155,51 @@ describe('planGuestImport', () => {
     );
     expect(plan.overflows).toEqual([]);
     expect(plan.newTables).toEqual([]);
+  });
+});
+
+describe('序號覆寫、接駁、備註', () => {
+  const current = { name: '王董', org: '米屋', tag: '貴賓', title: '董事長', mobile: '0912345678', diet: '葷',
+    companions: 1, rollCall: true, needsShuttle: false, tableNo: 1, note: null };
+
+  test('reads 序號、接駁、備註 and strips the export formula guard', () => {
+    const { rows, errors } = parseGuestCsv("序號,姓名,接駁,備註,手機\n#12,王董,是,'=坐輪椅,'+886912345678\n,陳大華,,高鐵站接,\n");
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => [r.seqNo, r.needsShuttle, r.note])).toEqual([[12, true, '=坐輪椅'], [null, false, '高鐵站接']]);
+  });
+
+  test('rejects bad and duplicate 序號 but allows same name with different 序號', () => {
+    const { rows, errors } = parseGuestCsv('序號,姓名\nabc,甲\n3,乙\n3,丙\n4,乙\n');
+    expect(errors.map((e) => e.line)).toEqual([2, 4]);
+    expect(rows.map((r) => r.seqNo)).toEqual([3, 4]);
+  });
+
+  test('classifies overwrite rows: changed (with diffs), unchanged, member, unknown 序號', () => {
+    const plan = planGuestImport(
+      [row('王董', { seqNo: 1, org: '米屋', tag: '貴賓', title: null, mobile: '0912345678', diet: '素', companions: 1,
+          rollCall: true, tableNo: 1, needsShuttle: true }),
+       row('李總', { seqNo: 2, line: 3 }), row('會員甲', { seqNo: 3, line: 4 }), row('誰', { seqNo: 9, line: 5 })],
+      [{ name: '王董', org: '米屋', seqNo: 1, current },
+       { name: '李總', org: null, seqNo: 2, current: { ...current, name: '李總', org: null, tag: null, title: null,
+         mobile: null, diet: null, companions: 0, rollCall: false, tableNo: null } },
+       { name: '會員甲', org: null, seqNo: 3, isMember: true }],
+      [{ tableNo: 1, capacity: 10, seated: 2 }], 10,
+    );
+    expect(plan.toUpdate.map((u) => u.changes)).toEqual([['職稱 董事長→（空白）', '葷素 葷→素', '接駁 否→是']]);
+    expect(plan.unchanged.map((r) => r.name)).toEqual(['李總']);
+    expect(plan.memberRows.map((r) => r.name)).toEqual(['會員甲']);
+    expect(plan.seqErrors).toEqual([{ line: 5, message: '序號 9 不在本活動名單上（要新增請把序號留空）' }]);
+  });
+
+  test('moving overwritten guests frees their old seats (swap between two full tables is fine)', () => {
+    const at = (tableNo: number) => ({ ...current, companions: 1, tableNo });
+    const plan = planGuestImport(
+      [row('王董', { seqNo: 1, companions: 1, tableNo: 2 }), row('李總', { seqNo: 2, line: 3, companions: 1, tableNo: 1 })],
+      [{ name: '王董', org: null, seqNo: 1, current: { ...at(1), name: '王董', org: null } },
+       { name: '李總', org: null, seqNo: 2, current: { ...at(2), name: '李總', org: null } }],
+      [{ tableNo: 1, capacity: 2, seated: 2 }, { tableNo: 2, capacity: 2, seated: 2 }], 10,
+    );
+    expect(plan.overflows).toEqual([]);
+    expect(plan.toUpdate).toHaveLength(2);
   });
 });

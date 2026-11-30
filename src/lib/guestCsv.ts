@@ -1,10 +1,12 @@
 // 來賓 CSV 匯入的純函式：解碼 → 解析 → 驗證 → 匯入規劃（先預覽再匯入）
-// 欄位：姓名（必填）、單位、身分（例：貴賓／農民）、桌號、職稱、手機、葷素、攜伴人數、唱名
+// 欄位：序號（有填＝覆寫該列）、姓名（必填）、單位、身分（例：貴賓／農民）、桌號、職稱、手機、葷素、攜伴人數、唱名、接駁、備註
 import { normalizeMobile } from './phone';
 
 export interface GuestRow {
   /** CSV 原始列號（含標題列，從 1 起算），給使用者對照 Excel */
   line: number;
+  /** 有填序號＝完全覆寫名單上這一列；null＝新增 */
+  seqNo: number | null;
   name: string;
   org: string | null;
   tag: string | null;
@@ -15,6 +17,8 @@ export interface GuestRow {
   /** 攜伴人數（不含本人）；每人佔 1＋攜伴 個座位 */
   companions: number;
   rollCall: boolean;
+  needsShuttle: boolean;
+  note: string | null;
 }
 
 export interface GuestRowError {
@@ -27,9 +31,21 @@ export interface GuestParseResult {
   errors: GuestRowError[];
 }
 
+/** 名單上既有的一列（含除名）；覆寫時用來比對差異與重算座位 */
 export interface ExistingGuest {
   name: string;
   org: string | null;
+  seqNo?: number;
+  isRemoved?: boolean;
+  isMember?: boolean;
+  /** 覆寫比對用：目前的欄位值 */
+  current?: Omit<GuestRow, 'line' | 'seqNo'>;
+}
+
+export interface GuestUpdate {
+  row: GuestRow;
+  /** 例：「桌號 3→5」 */
+  changes: string[];
 }
 
 export interface TableOccupancy {
@@ -47,6 +63,14 @@ export interface TableOverflow {
 
 export interface GuestImportPlan {
   toInsert: GuestRow[];
+  /** 有序號、而且內容有變的列 */
+  toUpdate: GuestUpdate[];
+  /** 有序號、內容完全一樣的列（不送出） */
+  unchanged: GuestRow[];
+  /** 有序號但是會員列（不能用 CSV 覆寫） */
+  memberRows: GuestRow[];
+  /** 序號不在名單上 */
+  seqErrors: GuestRowError[];
   skipped: GuestRow[];
   newTables: number[];
   overflows: TableOverflow[];
@@ -59,10 +83,13 @@ export const MAX_IMPORT_ROWS = 1000;
 export const MAX_COMPANIONS = 20;
 const MAX_TITLE_LENGTH = 50;
 const MAX_DIET_LENGTH = 10;
+const MAX_NOTE_LENGTH = 500;
 
-type Field = 'name' | 'org' | 'tag' | 'tableNo' | 'title' | 'mobile' | 'diet' | 'companions' | 'rollCall';
+type Field = 'seqNo' | 'name' | 'org' | 'tag' | 'tableNo' | 'title' | 'mobile' | 'diet' | 'companions' | 'rollCall'
+  | 'needsShuttle' | 'note';
 
 const HEADER_ALIASES: Record<Field, string[]> = {
+  seqNo: ['序號', '編號', 'seq', 'seq_no', '#'],
   name: ['姓名', 'name'],
   org: ['單位', '公司', '單位名稱', '任職單位', '服務單位', 'org', 'company'],
   tag: ['身分', '身份', '類別', 'tag'],
@@ -72,6 +99,8 @@ const HEADER_ALIASES: Record<Field, string[]> = {
   diet: ['葷素', '飲食', '素食', 'diet'],
   companions: ['攜伴人數', '攜伴', '同行人數', 'companions'],
   rollCall: ['唱名', '唱名資格', 'roll_call'],
+  needsShuttle: ['接駁', '需接駁', '需要接駁', '交通接駁', 'shuttle'],
+  note: ['備註', '說明', 'note'],
 };
 
 const YES_VALUES = new Set(['是', 'y', 'yes', 'v', '✓', '✔', '1', 'o', 'true', '要']);
@@ -119,6 +148,11 @@ export function parseCsv(text: string): string[][] {
 
 const guestKey = (name: string, org: string | null): string => `${name}\u0000${org ?? ''}`;
 
+/** 匯出時為了防 Excel 公式注入會在 = + - @ 前加 '，匯入時拿掉 */
+function stripFormulaGuard(value: string): string {
+  return /^'[=+\-@]/.test(value) ? value.slice(1) : value;
+}
+
 function mapHeader(header: string[]): Partial<Record<Field, number>> {
   const normalized = header.map((h) => h.trim().toLowerCase());
   const mapping: Partial<Record<Field, number>> = {};
@@ -154,7 +188,7 @@ function parseRollCall(raw: string): boolean | 'invalid' {
 function validateRow(cells: string[], mapping: Partial<Record<Field, number>>, line: number):
   GuestRow | GuestRowError {
   const cell = (field: Field): string =>
-    mapping[field] === undefined ? '' : (cells[mapping[field] as number] ?? '').trim();
+    mapping[field] === undefined ? '' : stripFormulaGuard((cells[mapping[field] as number] ?? '').trim());
   const name = cell('name');
   const org = cell('org');
   const tag = cell('tag');
@@ -164,6 +198,9 @@ function validateRow(cells: string[], mapping: Partial<Record<Field, number>>, l
   const rawMobile = cell('mobile');
   const rawCompanions = cell('companions');
   const rawRollCall = cell('rollCall');
+  const rawShuttle = cell('needsShuttle');
+  const rawSeq = cell('seqNo').replace(/^#/, '');
+  const note = cell('note');
 
   if (name === '') return { line, message: '姓名空白' };
   if (name.length > MAX_NAME_LENGTH) return { line, message: `姓名超過 ${MAX_NAME_LENGTH} 字` };
@@ -177,12 +214,16 @@ function validateRow(cells: string[], mapping: Partial<Record<Field, number>>, l
   if (companions === 'invalid') return { line, message: `攜伴人數「${rawCompanions}」必須是 0～${MAX_COMPANIONS} 的整數` };
   const rollCall = parseRollCall(rawRollCall);
   if (rollCall === 'invalid') return { line, message: `唱名「${rawRollCall}」請填「是」或留白` };
+  const needsShuttle = parseRollCall(rawShuttle);
+  if (needsShuttle === 'invalid') return { line, message: `接駁「${rawShuttle}」請填「是」或留白` };
   const mobile = normalizeMobile(rawMobile);
   if (mobile === 'invalid') return { line, message: `手機「${rawMobile}」格式不正確` };
+  if (note.length > MAX_NOTE_LENGTH) return { line, message: `備註超過 ${MAX_NOTE_LENGTH} 字` };
+  if (rawSeq !== '' && !/^[1-9]\d{0,5}$/.test(rawSeq)) return { line, message: `序號「${rawSeq}」必須是正整數，新增的人請留空` };
 
   return {
-    line, name, org: org || null, tag: tag || null, tableNo,
-    title: title || null, mobile, diet: diet || null, companions, rollCall,
+    line, seqNo: rawSeq === '' ? null : Number(rawSeq), name, org: org || null, tag: tag || null, tableNo,
+    title: title || null, mobile, diet: diet || null, companions, rollCall, needsShuttle, note: note || null,
   };
 }
 
@@ -207,10 +248,11 @@ export function parseGuestCsv(text: string): GuestParseResult {
     }
     const result = validateRow(cells, mapping, line);
     if ('message' in result) { errors.push(result); return; }
-    const key = guestKey(result.name, result.org);
+    const key = result.seqNo !== null ? `#${result.seqNo}` : guestKey(result.name, result.org);
     const firstLine = seen.get(key);
     if (firstLine !== undefined) {
-      errors.push({ line, message: `與第 ${firstLine} 列重複（同姓名＋單位）` });
+      errors.push({ line, message: result.seqNo !== null
+        ? `序號 ${result.seqNo} 與第 ${firstLine} 列重複` : `與第 ${firstLine} 列重複（同姓名＋單位）` });
       return;
     }
     seen.set(key, line);
@@ -220,31 +262,74 @@ export function parseGuestCsv(text: string): GuestParseResult {
   return { rows, errors };
 }
 
-/** 比對現有名單與桌次，算出實際要寫入的列、要新建的桌、會爆桌的桌（DB 守衛是最後防線） */
+const FIELD_LABELS: [keyof Omit<GuestRow, 'line' | 'seqNo'>, string][] = [
+  ['name', '姓名'], ['org', '單位'], ['tag', '身分'], ['title', '職稱'], ['mobile', '手機'], ['diet', '葷素'],
+  ['companions', '攜伴'], ['rollCall', '唱名'], ['needsShuttle', '接駁'], ['tableNo', '桌號'], ['note', '備註'],
+];
+
+const showValue = (value: unknown): string => {
+  if (value === null || value === undefined || value === '') return '（空白）';
+  if (typeof value === 'boolean') return value ? '是' : '否';
+  return String(value);
+};
+
+function diffRow(row: GuestRow, current: Omit<GuestRow, 'line' | 'seqNo'>): string[] {
+  return FIELD_LABELS.flatMap(([field, label]) => {
+    const before = current[field] ?? null;
+    const after = row[field] ?? null;
+    return before === after ? [] : [`${label} ${showValue(before)}→${showValue(after)}`];
+  });
+}
+
+const seatsOfRow = (r: { companions: number }): number => 1 + r.companions;
+
+/**
+ * 比對現有名單與桌次，算出要新增、要覆寫、不變、略過的列，以及要新建的桌、會爆桌的桌。
+ * existing 要傳整份名單（含除名）；覆寫列先扣掉舊座位、再加上新座位（DB 守衛是最後防線）。
+ */
 export function planGuestImport(
   rows: GuestRow[],
   existing: ExistingGuest[],
   tables: TableOccupancy[],
   defaultCapacity: number,
 ): GuestImportPlan {
-  const existingKeys = new Set(existing.map((g) => guestKey(g.name, g.org)));
-  const toInsert = rows.filter((r) => !existingKeys.has(guestKey(r.name, r.org)));
-  const skipped = rows.filter((r) => existingKeys.has(guestKey(r.name, r.org)));
+  const bySeq = new Map(existing.filter((g) => g.seqNo !== undefined).map((g) => [g.seqNo as number, g]));
+  const existingKeys = new Set(existing.filter((g) => !g.isRemoved).map((g) => guestKey(g.name, g.org)));
+  const plan: GuestImportPlan = {
+    toInsert: [], toUpdate: [], unchanged: [], memberRows: [], seqErrors: [], skipped: [], newTables: [], overflows: [],
+  };
+  const delta = new Map<number, number>();
+  const addSeats = (tableNo: number | null | undefined, seats: number) => {
+    if (tableNo !== null && tableNo !== undefined) delta.set(tableNo, (delta.get(tableNo) ?? 0) + seats);
+  };
 
-  const tableByNo = new Map(tables.map((t) => [t.tableNo, t]));
-  const incoming = new Map<number, number>();
-  for (const r of toInsert) {
-    if (r.tableNo !== null) incoming.set(r.tableNo, (incoming.get(r.tableNo) ?? 0) + 1 + r.companions);
+  for (const r of rows) {
+    if (r.seqNo === null) {
+      if (existingKeys.has(guestKey(r.name, r.org))) { plan.skipped.push(r); continue; }
+      plan.toInsert.push(r);
+      addSeats(r.tableNo, seatsOfRow(r));
+      continue;
+    }
+    const target = bySeq.get(r.seqNo);
+    if (!target) { plan.seqErrors.push({ line: r.line, message: `序號 ${r.seqNo} 不在本活動名單上（要新增請把序號留空）` }); continue; }
+    if (target.isMember) { plan.memberRows.push(r); continue; }
+    const changes = target.current ? diffRow(r, target.current) : ['（整列覆寫）'];
+    if (changes.length === 0) { plan.unchanged.push(r); continue; }
+    plan.toUpdate.push({ row: r, changes });
+    if (!target.isRemoved && target.current) {
+      addSeats(target.current.tableNo, -seatsOfRow(target.current));
+      addSeats(r.tableNo, seatsOfRow(r));
+    }
   }
 
-  const tableNos = [...incoming.keys()].sort((a, b) => a - b);
-  const newTables = tableNos.filter((no) => !tableByNo.has(no));
-  const overflows = tableNos.flatMap((no) => {
+  const tableByNo = new Map(tables.map((t) => [t.tableNo, t]));
+  const touched = [...delta.keys()].sort((a, b) => a - b);
+  plan.newTables = touched.filter((no) => !tableByNo.has(no) && (delta.get(no) ?? 0) > 0);
+  plan.overflows = touched.flatMap((no) => {
     const table = tableByNo.get(no);
     const capacity = table?.capacity ?? defaultCapacity;
-    const total = (table?.seated ?? 0) + (incoming.get(no) ?? 0);
-    return total > capacity ? [{ tableNo: no, capacity, total }] : [];
+    const total = (table?.seated ?? 0) + (delta.get(no) ?? 0);
+    return (delta.get(no) ?? 0) > 0 && total > capacity ? [{ tableNo: no, capacity, total }] : [];
   });
-
-  return { toInsert, skipped, newTables, overflows };
+  return plan;
 }

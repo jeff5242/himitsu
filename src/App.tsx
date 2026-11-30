@@ -17,6 +17,7 @@ import RollCallPage from './pages/RollCallPage';
 import FeesPage from './pages/FeesPage';
 import DevicesPage from './pages/DevicesPage';
 import InvitePage from './pages/InvitePage';
+import ShuttlePage from './pages/ShuttlePage';
 import InvitationPage from './pages/InvitationPage';
 import KioskPage from './pages/KioskPage';
 
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/o/:slug/events/:eventId/vip" element={<RequireAuth><VipCheckinPage /></RequireAuth>} />
           <Route path="/o/:slug/events/:eventId/practice" element={<RequireAuth><VipCheckinPage mode="practice" /></RequireAuth>} />
           <Route path="/o/:slug/events/:eventId/checkin-practice" element={<RequireAuth><CheckinPracticePage /></RequireAuth>} />
+          <Route path="/o/:slug/events/:eventId/shuttle" element={<RequireAuth><ShuttlePage /></RequireAuth>} />
           <Route path="/o/:slug/events/:eventId/roll-call" element={<RequireAuth><RollCallPage /></RequireAuth>} />
           <Route path="/o/:slug/events/:eventId/blessings" element={<RequireAuth><BlessingWallPage /></RequireAuth>} />
           <Route path="/o/:slug/fees" element={<RequireAuth><FeesPage /></RequireAuth>} />

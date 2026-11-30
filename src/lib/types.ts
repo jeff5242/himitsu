@@ -126,6 +126,9 @@ export interface Attendee {
   rsvp_note?: string | null;
   /** L29 已唱名時間（多台裝置同步） */
   called_at?: string | null;
+  /** L30 需接駁、工作人員備註 */
+  needs_shuttle?: boolean;
+  note?: string | null;
   category: AttendeeCategory;
   table_no: number | null;
   source: 'import' | 'manual' | 'walkin';

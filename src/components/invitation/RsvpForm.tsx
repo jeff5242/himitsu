@@ -12,6 +12,7 @@ export interface RsvpDraft {
   companions: number;
   diet: string;
   note: string;
+  needsShuttle: boolean;
 }
 
 interface RsvpFormProps {
@@ -29,6 +30,7 @@ function initialDraft(guest: InvitationView['guest']): RsvpDraft {
     name: '', org: '', title: guest?.title ?? '', mobile: '',
     isAttending: guest?.rsvp_status ? guest.rsvp_status === 'attending' : null,
     companions: guest?.companions ?? 0, diet: guest?.diet ?? '', note: guest?.rsvp_note ?? '',
+    needsShuttle: !!guest?.needs_shuttle,
   };
 }
 
@@ -91,6 +93,10 @@ export default function RsvpForm({ kind, guest, accent, isSubmitting, onSubmit }
               </label>
             ))}
           </fieldset>
+          <label className="flex items-center gap-2 font-bold text-stone-800">
+            <input type="checkbox" checked={draft.needsShuttle} onChange={(e) => set('needsShuttle', e.target.checked)} className="h-5 w-5" />
+            🚌 需要接駁
+          </label>
         </div>
       )}
 

@@ -16,8 +16,8 @@ test('CSV 匯入來賓帶入職稱、手機、葷素、攜伴、唱名', async (
   await page.getByLabel('選擇 CSV 檔').setInputFiles({ name: '來賓.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf-8') });
   await expect(page.getByRole('cell', { name: '董事長' })).toBeVisible();
   await expect(page.getByRole('cell', { name: '+2' })).toBeVisible();
-  await page.getByRole('button', { name: '確認匯入 2 人' }).click();
-  await expect(page.getByText('已匯入 2 人')).toBeVisible();
+  await page.getByRole('button', { name: '確認匯入（新增 2、覆寫 0）' }).click();
+  await expect(page.getByText('已新增 2 人、覆寫 0 人')).toBeVisible();
   expect(state.rpcBodies?.['/rest/v1/rpc/import_guests']?.[0]).toMatchObject({
     p_rows: [
       { name: '王董', org: '米屋智農', title: '董事長', mobile: '0912345678', diet: '素', companions: 2, roll_call: true, table_no: 1 },
