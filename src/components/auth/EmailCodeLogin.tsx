@@ -134,7 +134,7 @@ export default function EmailCodeLogin({ redirectTo, emailPlaceholder = 'you@exa
           {cooldown > 0 ? `重新寄送（${cooldown} 秒）` : '重新寄送'}
         </button>
       </div>
-      <p className="text-xs text-stone-400">沒收到信？請看垃圾郵件匣。信裡如果只有連結，請在這台裝置上點連結。</p>
+      <p className="text-xs text-stone-400">沒收到信？請看垃圾郵件匣，寄件人是「HiMitsu」。</p>
     </form>
   );
 }

@@ -15,6 +15,8 @@ jobs:
       - run: npm test
       - name: 報到機 agent 離線邏輯測試（stdlib，無需 pip）
         run: python3 -m unittest discover -s scripts/kiosk/tests -v
+      - name: 登入驗證信寄送服務測試（stdlib）
+        run: python3 -m unittest discover -s server/mailer -v
       - run: npm run build
         env:
           VITE_SUPABASE_URL: https://placeholder.example.com
