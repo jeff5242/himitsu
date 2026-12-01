@@ -12,16 +12,16 @@ test.describe('未登入煙霧測試', () => {
     await expect(page).toHaveURL(/\/login\?next=%2Fo%2Fdemo%2Fmembers/);
   });
 
-  test('login page offers magic link first and password as fallback', async ({ page }) => {
+  test('login page offers email code first and password as fallback', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByRole('button', { name: '寄送登入連結' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '寄送驗證碼' })).toBeVisible();
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
 
-    await page.getByRole('button', { name: '改用密碼登入' }).click();
+    await page.getByRole('button', { name: '已設過密碼？改用密碼登入' }).click();
     await expect(page.locator('input[type="password"]')).toBeVisible();
     await expect(page.getByRole('button', { name: '登入', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: '改用 Email 登入連結' }).click();
+    await page.getByRole('button', { name: '改用 Email 驗證碼登入' }).click();
     await expect(page.locator('input[type="password"]')).toHaveCount(0);
   });
 

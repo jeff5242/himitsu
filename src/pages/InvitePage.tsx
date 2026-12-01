@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
 import { INVITE_ERROR_MESSAGES } from '../lib/roles';
+import EmailCodeLogin from '../components/auth/EmailCodeLogin';
 
 type AcceptResult =
   | { ok: true; org_slug: string; org_name: string; role: string }
   | { ok: false; error: string };
 
-/** 受邀入職頁：/invite/:token——未登入者先寄登入連結（回到本頁），已登入者直接接受邀請 */
+/** 受邀入職頁：/invite/:token——未登入者先用 Email 驗證碼登入，已登入者直接接受邀請 */
 export default function InvitePage() {
   const { token } = useParams();
   const { session, isLoading } = useAuth();
@@ -35,7 +35,12 @@ export default function InvitePage() {
 
         {isLoading && <p className="text-stone-400">載入中…</p>}
 
-        {!isLoading && !session && <InviteLogin />}
+        {!isLoading && !session && (
+          <div className="space-y-3">
+            <p className="text-sm text-stone-500">請輸入受邀的 Email，收信取得驗證碼登入：</p>
+            <EmailCodeLogin redirectTo={window.location.href} emailPlaceholder="受邀 Email" />
+          </div>
+        )}
 
         {session && !result && <p className="text-stone-500">正在確認邀請…</p>}
 
@@ -51,77 +56,16 @@ export default function InvitePage() {
           </div>
         )}
         {result && !result.ok && (
-          <p className="text-red-600">
-            {INVITE_ERROR_MESSAGES[result.error] ?? `邀請無法使用（${result.error}）`}
-          </p>
+          <div className="space-y-3">
+            <p className="text-red-600">
+              {INVITE_ERROR_MESSAGES[result.error] ?? `邀請無法使用（${result.error}）`}
+            </p>
+            <Link to="/" className="inline-block rounded border border-stone-300 px-4 py-2 hover:bg-stone-100">
+              到我的協會
+            </Link>
+          </div>
         )}
       </div>
     </main>
-  );
-}
-
-const RATE_LIMIT_HINT = '登入信寄送次數已達上限（每小時限制）。請改用下方「密碼登入」，密碼請向邀請你的人索取。';
-
-/** 受邀者登入：Email 登入連結，或密碼（寄信額度用完、或主辦已代建帳號時） */
-function InviteLogin() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isPasswordMode, setIsPasswordMode] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (isPasswordMode) {
-      // 登入成功後 session 改變，本頁會自動接受邀請
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      setMessage(error ? '登入失敗：Email 或密碼不正確' : null);
-      return;
-    }
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { emailRedirectTo: window.location.href },  // 登入後回到本邀請頁
-    });
-    if (error && /rate limit/i.test(error.message)) {
-      setMessage(RATE_LIMIT_HINT);
-      setIsPasswordMode(true);
-      return;
-    }
-    setMessage(error ? `寄送失敗：${error.message}` : '登入連結已寄出，請從信箱點回本頁。');
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3 text-left">
-      <p className="text-sm text-stone-500 text-center">請先以受邀的 Email 登入：</p>
-      <input
-        type="email"
-        required
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="受邀 Email"
-        className="w-full rounded border border-stone-300 px-3 py-2 text-sm"
-      />
-      {isPasswordMode && (
-        <input
-          type="password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="密碼"
-          aria-label="密碼"
-          className="w-full rounded border border-stone-300 px-3 py-2 text-sm"
-        />
-      )}
-      <button
-        type="submit"
-        className="w-full rounded bg-amber-600 py-2 font-bold text-white hover:bg-amber-700"
-      >
-        {isPasswordMode ? '密碼登入' : '寄送登入連結'}
-      </button>
-      <button type="button" onClick={() => { setIsPasswordMode(!isPasswordMode); setMessage(null); }}
-        className="w-full text-center text-sm text-stone-500 underline">
-        {isPasswordMode ? '改用 Email 登入連結' : '已有密碼？改用密碼登入'}
-      </button>
-      {message && <p className="text-sm text-stone-600 text-center">{message}</p>}
-    </form>
   );
 }

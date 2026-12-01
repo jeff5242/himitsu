@@ -8,7 +8,7 @@ import { INVITABLE_ROLES, INVITE_ERROR_MESSAGES, ROLE_LABELS } from '../lib/role
 import type { Role } from '../lib/roles';
 import type { Invitation, OrgUser } from '../lib/types';
 
-/** 團隊頁：協會帳號清單＋邀請流程（發連結、待處理、作廢） */
+/** 團隊頁：協會帳號清單＋新增帳號（對方用 Email 驗證碼登入即加入）、待登入、作廢 */
 export default function TeamPage() {
   const { slug } = useParams();
   const { org, myRole, can, isLoading, error } = useOrg(slug);
@@ -66,7 +66,7 @@ export default function TeamPage() {
           <PendingInvitations invitations={invitations} onChanged={reload} />
         </>
       ) : (
-        <p className="text-sm text-stone-400">邀請與帳號管理需要「負責人／秘書長」權限。</p>
+        <p className="text-sm text-stone-400">新增帳號需要「負責人／秘書長」權限。</p>
       )}
     </OrgLayout>
   );
@@ -75,12 +75,12 @@ export default function TeamPage() {
 function InviteForm({ orgId, onSent }: { orgId: string; onSent: () => Promise<void> }) {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Role>('secretary');
-  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [added, setAdded] = useState<{ email: string; inviteLink: string } | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    setInviteLink(null);
+    setAdded(null);
     setErrorMessage(null);
     const { data, error } = await supabase.rpc('invite_user', {
       p_org: orgId,
@@ -93,24 +93,27 @@ function InviteForm({ orgId, onSent }: { orgId: string; onSent: () => Promise<vo
     }
     const result = data as { ok: boolean; token?: string; error?: string };
     if (!result.ok) {
-      setErrorMessage(INVITE_ERROR_MESSAGES[result.error ?? ''] ?? result.error ?? '邀請失敗');
+      setErrorMessage(INVITE_ERROR_MESSAGES[result.error ?? ''] ?? result.error ?? '新增失敗');
       return;
     }
-    setInviteLink(`${window.location.origin}/invite/${result.token}`);
+    setAdded({ email: email.trim(), inviteLink: `${window.location.origin}/invite/${result.token}` });
     setEmail('');
     await onSent();
   };
 
   return (
     <section className="bg-white rounded-xl shadow p-5 space-y-3">
-      <h3 className="font-bold">邀請帳號</h3>
+      <h3 className="font-bold">新增帳號</h3>
+      <p className="text-xs text-stone-500">
+        填同事的 Email 和身分。對方到登入頁輸入這個 Email，收信取得驗證碼登入，就會自動加入；不用設密碼。
+      </p>
       <form onSubmit={handleSubmit} className="flex flex-wrap gap-2 text-sm">
         <input
           type="email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="受邀者 Email"
+          placeholder="同事的 Email"
           className="flex-1 min-w-52 rounded border border-stone-300 px-3 py-2"
         />
         <select
@@ -123,27 +126,32 @@ function InviteForm({ orgId, onSent }: { orgId: string; onSent: () => Promise<vo
           ))}
         </select>
         <button type="submit" className="rounded bg-amber-600 px-4 py-2 font-bold text-white hover:bg-amber-700">
-          產生邀請連結
+          新增帳號
         </button>
       </form>
-      {inviteLink && (
-        <div className="rounded bg-green-50 border border-green-200 p-3 text-sm space-y-1">
-          <p className="text-green-800 font-bold">邀請連結已產生（7 天內有效），請自行轉給受邀者：</p>
-          <div className="flex gap-2 items-center">
-            <code className="flex-1 break-all text-xs bg-white rounded border border-green-200 p-2">
-              {inviteLink}
-            </code>
-            <button
-              onClick={() => void navigator.clipboard.writeText(inviteLink)}
-              className="rounded border border-green-300 px-3 py-1 hover:bg-green-100"
-            >
-              複製
-            </button>
-          </div>
-        </div>
-      )}
+      {added && <AddedNotice email={added.email} inviteLink={added.inviteLink} />}
       {errorMessage && <p className="text-sm text-red-600">{errorMessage}</p>}
     </section>
+  );
+}
+
+function AddedNotice({ email, inviteLink }: { email: string; inviteLink: string }) {
+  const loginUrl = `${window.location.origin}/login`;
+  const message = `HiMitsu 帳號已開好：請用電腦或手機開 ${loginUrl} ，輸入 ${email}，收信取得驗證碼登入。`;
+  return (
+    <div className="rounded bg-green-50 border border-green-200 p-3 text-sm space-y-2">
+      <p className="text-green-800 font-bold">已新增 {email}（30 天內第一次登入有效）。把下面這段話傳給對方：</p>
+      <div className="flex gap-2 items-center">
+        <code className="flex-1 break-all text-xs bg-white rounded border border-green-200 p-2">{message}</code>
+        <button
+          onClick={() => void navigator.clipboard.writeText(message)}
+          className="rounded border border-green-300 px-3 py-1 hover:bg-green-100"
+        >
+          複製
+        </button>
+      </div>
+      <p className="text-xs text-stone-500 break-all">也可以改傳邀請連結：{inviteLink}</p>
+    </div>
   );
 }
 
@@ -164,7 +172,7 @@ function PendingInvitations({
 
   return (
     <section className="bg-white rounded-xl shadow p-5 space-y-2 text-sm">
-      <h3 className="font-bold">待處理邀請（{pending.length}）</h3>
+      <h3 className="font-bold">等待第一次登入（{pending.length}）</h3>
       {pending.map((inv) => (
         <div key={inv.id} className="flex items-center gap-3 border-t border-stone-100 pt-2">
           <span>{inv.email}</span>
@@ -172,7 +180,7 @@ function PendingInvitations({
             {ROLE_LABELS[inv.role]}
           </span>
           <span className="text-xs text-stone-400">
-            {new Date(inv.expires_at).toLocaleDateString('zh-TW')} 前有效
+            {new Date(inv.expires_at).toLocaleDateString('zh-TW')} 前要登入
           </span>
           <span className="ml-auto flex gap-2">
             <button

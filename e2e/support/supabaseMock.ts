@@ -96,9 +96,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
 
     if (path.startsWith('/auth/v1/')) return json({ user: fakeSession().user });
     if (path === '/rest/v1/organizations') return one([ORG]);
-    if (path === '/rest/v1/org_users') return one([{ role: 'secretary_general' }]);
+    if (path === '/rest/v1/org_users') return one([{ role: 'secretary_general', user_id: USER_ID, email: 'staff@example.com', status: 'active' }]);
     if (path === '/rest/v1/role_permissions') {
-      return json(['events.write', 'checkin.write', 'persons.write', 'org_settings.write'].map((perm) => ({ perm })));
+      return json(['events.write', 'checkin.write', 'persons.write', 'org_settings.write', 'org_users.manage'].map((perm) => ({ perm })));
     }
     if (path === '/rest/v1/events') return one([state.event ?? EVENT]);
     if (path === '/rest/v1/event_attendees') {
@@ -165,6 +165,9 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     for (const fn of ['submit_rsvp', 'submit_registration', 'approve_registration', 'reject_registration', 'link_line']) {
       if (path === `/rest/v1/rpc/${fn}`) return json(state.rpcResults?.[fn] ?? { ok: true });
     }
+    if (path === '/rest/v1/rpc/claim_my_invitations') return json(state.rpcResults?.claim_my_invitations ?? { ok: true, joined: [] });
+    if (path === '/rest/v1/rpc/invite_user') return json(state.rpcResults?.invite_user ?? { ok: true, token: 'tok-new' });
+    if (path === '/rest/v1/invitations') return json(method === 'GET' ? [] : null);
     if (path === '/rest/v1/rpc/undo_checkin') return json({ ok: true });
     if (path === '/rest/v1/rpc/add_walkin') return json({ ok: true });
     if (path === '/rest/v1/rpc/get_setting') {

@@ -147,29 +147,6 @@ test('工作人員確認公開報名 → 呼叫 approve_registration', async ({ 
   expect(state.rpcBodies?.['/rest/v1/rpc/approve_registration']).toEqual([{ p_id: 'reg-1' }]);
 });
 
-test('團隊邀請頁：登入信額度用完時改用密碼登入', async ({ page }) => {
-  const state = base();
-  await mockSupabase(page, state);
-  const tokenBodies: unknown[] = [];
-  await page.route('**/auth/v1/otp*', (route) => route.fulfill({
-    status: 429, contentType: 'application/json',
-    body: JSON.stringify({ code: 429, error_code: 'over_email_send_rate_limit', msg: 'email rate limit exceeded' }),
-  }));
-  await page.route('**/auth/v1/token*', (route) => {
-    tokenBodies.push(route.request().postDataJSON());
-    return route.fulfill({ status: 400, contentType: 'application/json',
-      body: JSON.stringify({ error: 'invalid_grant', error_description: 'Invalid login credentials' }) });
-  });
-  await page.goto('/invite/some-token');
-  await page.getByPlaceholder('受邀 Email').fill('joshncarol@gmail.com');
-  await page.getByRole('button', { name: '寄送登入連結' }).click();
-  await expect(page.getByText(/寄送次數已達上限/)).toBeVisible();
-  await page.getByLabel('密碼').fill('wrong-pass');
-  await page.getByRole('button', { name: '密碼登入' }).click();
-  await expect(page.getByText('登入失敗：Email 或密碼不正確')).toBeVisible();
-  expect(tokenBodies).toEqual([expect.objectContaining({ email: 'joshncarol@gmail.com', password: 'wrong-pass' })]);
-});
-
 test('貴賓回覆可勾需要接駁；卡片顯示 LINE 官方帳號按鈕', async ({ page }) => {
   const view = { ...VIEW, card: { ...VIEW.card, line_oa_url: 'https://lin.ee/miwu' } };
   const state = { ...base(), invitationView: view };

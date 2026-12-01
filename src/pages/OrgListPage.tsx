@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/auth';
@@ -10,10 +9,15 @@ export default function OrgListPage() {
   const { session } = useAuth();
   const [orgs, setOrgs] = useState<Organization[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [claimError, setClaimError] = useState<string | null>(null);
   // 關閉「會員」功能的協會：主按鈕改進「活動」
   const [membersOff, setMembersOff] = useState<ReadonlySet<string>>(new Set());
 
   const reload = useCallback(async () => {
+    // 主辦在團隊頁新增的帳號：登入後自動加入（Email 已由驗證碼證明是本人）。
+    // 失敗不擋協會清單，只在頁面上提示。
+    const { error: claimFailure } = await supabase.rpc('claim_my_invitations');
+    setClaimError(claimFailure ? claimFailure.message : null);
     const [{ data }, { data: flagRows }] = await Promise.all([
       supabase.from('organizations').select('*').order('created_at'),
       supabase.from('org_settings').select('org_id, value').eq('key', FEATURE_KEYS.members),
@@ -46,8 +50,9 @@ export default function OrgListPage() {
 
         <section className="bg-white rounded-xl shadow p-5">
           {isLoading && <p className="text-stone-400">載入中…</p>}
+          {claimError && <p className="text-xs text-red-500">自動加入協會失敗：{claimError}</p>}
           {!isLoading && orgs.length === 0 && (
-            <p className="text-stone-500">還沒有協會——先建立一個，或等待邀請連結。</p>
+            <p className="text-stone-500">還沒有協會。請主辦在「團隊」頁新增你的 Email，再重新整理本頁；或自己開一個新協會。</p>
           )}
           <ul className="divide-y divide-stone-100">
             {orgs.map((org) => (
@@ -81,42 +86,7 @@ export default function OrgListPage() {
         >
           ＋ 開新協會（精靈：名稱 → 代號 → LOGO → 主題色）
         </Link>
-        <SetPasswordCard />
       </div>
     </main>
-  );
-}
-
-function SetPasswordCard() {
-  const [password, setPassword] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    const { error } = await supabase.auth.updateUser({ password });
-    setMessage(error ? `設定失敗：${error.message}` : '密碼已設定，之後可用密碼登入。');
-    if (!error) setPassword('');
-  };
-
-  return (
-    <section className="bg-white rounded-xl shadow p-5 space-y-3">
-      <h2 className="font-bold">密碼備援</h2>
-      <p className="text-xs text-stone-500">平常用 Email 登入連結即可；設定密碼後多一條備援登入路徑。</p>
-      <form onSubmit={handleSubmit} className="flex gap-2 text-sm">
-        <input
-          type="password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="新密碼（至少 8 碼）"
-          className="flex-1 rounded border border-stone-300 px-3 py-2"
-        />
-        <button type="submit" className="rounded border border-stone-300 px-4 py-2 hover:bg-stone-100">
-          設定密碼
-        </button>
-      </form>
-      {message && <p className="text-sm text-stone-600">{message}</p>}
-    </section>
   );
 }
