@@ -129,6 +129,10 @@ export interface Attendee {
   /** L30 需接駁、工作人員備註 */
   needs_shuttle?: boolean;
   note?: string | null;
+  /** L31 LINE Login：LIFF 取得的 LINE 身分（未經伺服器驗證，只供對照） */
+  line_user_id?: string | null;
+  line_display_name?: string | null;
+  line_is_friend?: boolean | null;
   category: AttendeeCategory;
   table_no: number | null;
   source: 'import' | 'manual' | 'walkin';

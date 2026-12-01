@@ -3,6 +3,7 @@ import ShareButtons from './ShareButtons';
 import { attendeeAffiliation, attendeeName } from '../../lib/attendee';
 import { matchesAttendeeQuery, RSVP_LABELS, RSVP_PENDING_LABEL } from '../../lib/attendeeSearch';
 import { formatTaipeiDateTime, inviteMessage, inviteUrl, rsvpSummary } from '../../lib/invitation';
+import { liffInviteUrl } from '../../lib/liff';
 import type { Attendee, OrgEvent } from '../../lib/types';
 
 type Filter = 'all' | 'pending' | 'attending' | 'declined';
@@ -11,6 +12,7 @@ interface InvitationGuestListProps {
   event: OrgEvent;
   attendees: Attendee[];
   isEnabled: boolean;
+  liffId?: string | null;
 }
 
 const BADGE: Record<Filter, string> = {
@@ -22,7 +24,7 @@ function statusOf(a: Attendee): Exclude<Filter, 'all'> {
 }
 
 /** 每位來賓的專屬連結＋回覆進度 */
-export default function InvitationGuestList({ event, attendees, isEnabled }: InvitationGuestListProps) {
+export default function InvitationGuestList({ event, attendees, isEnabled, liffId }: InvitationGuestListProps) {
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const active = useMemo(() => attendees.filter((a) => !a.removed_at), [attendees]);
@@ -70,8 +72,14 @@ export default function InvitationGuestList({ event, attendees, isEnabled }: Inv
               {status === 'attending' && a.needs_shuttle && <span className="text-xs text-violet-700">🚌 接駁</span>}
               {a.rsvp_at && <span className="text-xs text-stone-400">{formatTaipeiDateTime(a.rsvp_at)}</span>}
               {a.rsvp_note && <span className="text-xs text-stone-500">「{a.rsvp_note}」</span>}
+              {a.line_user_id && (
+                <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700" title={a.line_display_name ?? undefined}>
+                  {a.line_is_friend ? 'LINE 好友' : 'LINE 已登入'}
+                </span>
+              )}
               <span className="ml-auto">
-                {url && <ShareButtons isCompact url={url} subject={`邀請函：${event.name}`} message={inviteMessage(event.name, url, name)} />}
+                {url && <ShareButtons isCompact url={url} subject={`邀請函：${event.name}`} message={inviteMessage(event.name, url, name)}
+                  lineMessage={liffId && a.invite_token ? inviteMessage(event.name, liffInviteUrl(liffId, a.invite_token), name) : undefined} />}
               </span>
             </li>
           );

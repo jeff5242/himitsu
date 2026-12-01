@@ -162,7 +162,7 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     }
     if (path === '/rest/v1/event_registrations') return json(state.registrations ?? []);
     if (path === '/rest/v1/rpc/get_invitation') return json(state.invitationView ?? { ok: false, error: 'not_found' });
-    for (const fn of ['submit_rsvp', 'submit_registration', 'approve_registration', 'reject_registration']) {
+    for (const fn of ['submit_rsvp', 'submit_registration', 'approve_registration', 'reject_registration', 'link_line']) {
       if (path === `/rest/v1/rpc/${fn}`) return json(state.rpcResults?.[fn] ?? { ok: true });
     }
     if (path === '/rest/v1/rpc/undo_checkin') return json({ ok: true });

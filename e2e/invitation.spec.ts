@@ -119,7 +119,7 @@ test('公開報名：必填姓名與手機，送出後進待確認', async ({ pa
   await expect(page.getByText('已登記不克出席。 主辦單位確認後會與您聯繫。')).toBeVisible();
   expect(state.rpcBodies?.['/rest/v1/rpc/submit_registration']).toEqual([{
     p_token: 'pub-tok', p_attending: false, p_companions: 0, p_diet: null, p_mobile: '0933444555',
-    p_title: null, p_note: null, p_shuttle: null, p_name: '張班長', p_org: '大橋產銷班' }]);
+    p_title: null, p_note: null, p_shuttle: null, p_name: '張班長', p_org: '大橋產銷班', p_line: null }]);
 });
 
 test('邀請未開放時顯示說明，不顯示表單', async ({ page }) => {

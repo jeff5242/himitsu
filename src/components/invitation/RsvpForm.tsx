@@ -20,14 +20,16 @@ interface RsvpFormProps {
   guest: InvitationView['guest'];
   accent: string;
   isSubmitting: boolean;
+  /** 公開報名用 LINE 登入時，預先帶入 LINE 名稱 */
+  initialName?: string;
   onSubmit: (draft: RsvpDraft) => void;
 }
 
 const inputClass = 'w-full rounded-xl border border-stone-300 px-3 py-2.5 text-base';
 
-function initialDraft(guest: InvitationView['guest']): RsvpDraft {
+function initialDraft(guest: InvitationView['guest'], initialName = ''): RsvpDraft {
   return {
-    name: '', org: '', title: guest?.title ?? '', mobile: '',
+    name: initialName, org: '', title: guest?.title ?? '', mobile: '',
     isAttending: guest?.rsvp_status ? guest.rsvp_status === 'attending' : null,
     companions: guest?.companions ?? 0, diet: guest?.diet ?? '', note: guest?.rsvp_note ?? '',
     needsShuttle: !!guest?.needs_shuttle,
@@ -35,8 +37,8 @@ function initialDraft(guest: InvitationView['guest']): RsvpDraft {
 }
 
 /** 回覆表單：專屬連結（已知姓名）與公開報名（要填姓名、手機）共用 */
-export default function RsvpForm({ kind, guest, accent, isSubmitting, onSubmit }: RsvpFormProps) {
-  const [draft, setDraft] = useState<RsvpDraft>(() => initialDraft(guest));
+export default function RsvpForm({ kind, guest, accent, isSubmitting, initialName, onSubmit }: RsvpFormProps) {
+  const [draft, setDraft] = useState<RsvpDraft>(() => initialDraft(guest, initialName));
   const [error, setError] = useState<string | null>(null);
   const isPublic = kind === 'public';
   const set = <K extends keyof RsvpDraft>(key: K, value: RsvpDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));

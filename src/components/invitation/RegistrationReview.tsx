@@ -13,6 +13,8 @@ export interface Registration {
   diet: string | null;
   note: string | null;
   needs_shuttle?: boolean;
+  line_user_id?: string | null;
+  line_display_name?: string | null;
   status: 'pending' | 'approved' | 'rejected';
   created_at: string;
 }
@@ -80,6 +82,7 @@ export default function RegistrationReview({ registrations, canWrite, onChanged 
               {r.attending ? `出席${r.companions > 0 ? `・攜伴 ${r.companions}` : ''}${r.diet ? `・${r.diet}` : ''}${r.needs_shuttle ? '・接駁' : ''}` : '不克出席'}
             </span>
             {r.note && <span className="text-xs text-stone-500">「{r.note}」</span>}
+            {r.line_user_id && <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">LINE：{r.line_display_name ?? '已登入'}</span>}
             <span className="text-xs text-stone-400">{formatTaipeiDateTime(r.created_at)}</span>
             {canWrite && (
               <span className="ml-auto flex gap-1.5">

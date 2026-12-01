@@ -30,6 +30,8 @@ export default function App() {
           <Route path="/invite/:token" element={<InvitePage />} />
           <Route path="/kiosk" element={<KioskPage />} />
           <Route path="/i/:token" element={<InvitationPage />} />
+          <Route path="/line" element={<InvitationPage />} />
+          <Route path="/line/:token" element={<InvitationPage />} />
           <Route path="/" element={<RequireAuth><OrgListPage /></RequireAuth>} />
           <Route path="/new" element={<RequireAuth><WizardPage /></RequireAuth>} />
           <Route path="/o/:slug/members" element={<RequireAuth><MembersPage /></RequireAuth>} />

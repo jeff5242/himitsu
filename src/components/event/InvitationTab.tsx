@@ -7,6 +7,7 @@ import RegistrationReview from '../invitation/RegistrationReview';
 import type { Registration } from '../invitation/RegistrationReview';
 import ShareButtons from '../invitation/ShareButtons';
 import { inviteMessage, inviteUrl } from '../../lib/invitation';
+import { liffInviteUrl } from '../../lib/liff';
 import type { InvitationCard } from '../../lib/invitation';
 import type { Attendee, Organization, OrgEvent } from '../../lib/types';
 
@@ -52,6 +53,7 @@ export default function InvitationTab({ org, event, attendees, canWrite, onChang
 
   if (!isLoaded) return <p className="text-stone-400">邀請卡載入中…</p>;
   const publicUrl = card ? inviteUrl(window.location.origin, card.public_token) : null;
+  const publicLineUrl = card?.liff_id ? liffInviteUrl(card.liff_id, card.public_token) : null;
 
   return (
     <div className="space-y-4">
@@ -61,12 +63,14 @@ export default function InvitationTab({ org, event, attendees, canWrite, onChang
           <div className="min-w-0 flex-1">
             <h3 className="font-bold text-sky-900">公開報名連結</h3>
             <p className="truncate text-sm text-sky-800">{publicUrl}</p>
+            {publicLineUrl && <p className="truncate text-sm text-green-800">LINE 登入版：{publicLineUrl}</p>}
             <p className="text-xs text-sky-700">適合貼在群組或公告。報名的人會進下方「待確認」，確認後才加入名單。</p>
           </div>
-          <ShareButtons url={publicUrl} subject={`報名邀請：${event.name}`} message={inviteMessage(event.name, publicUrl)} />
+          <ShareButtons url={publicUrl} subject={`報名邀請：${event.name}`} message={inviteMessage(event.name, publicUrl)}
+            lineMessage={publicLineUrl ? inviteMessage(event.name, publicLineUrl) : undefined} />
         </section>
       )}
-      <InvitationGuestList event={event} attendees={attendees} isEnabled={!!card?.is_enabled} />
+      <InvitationGuestList event={event} attendees={attendees} isEnabled={!!card?.is_enabled} liffId={card?.liff_id} />
       {(card?.is_public_open || registrations.length > 0) && (
         <RegistrationReview registrations={registrations} canWrite={canWrite} onChanged={reloadAll} />
       )}

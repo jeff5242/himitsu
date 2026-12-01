@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import InvitationCardView from '../components/invitation/InvitationCardView';
 import RsvpForm from '../components/invitation/RsvpForm';
+import LineStatus from '../components/invitation/LineStatus';
+import { useLineLogin } from '../hooks/useLineLogin';
+import { LIFF_ENDPOINT_PATH, tokenFromLiffState } from '../lib/liff';
 import type { RsvpDraft } from '../components/invitation/RsvpForm';
 import { invitationErrorMessage } from '../lib/invitation';
 import type { InvitationResult, InvitationView } from '../lib/invitation';
@@ -16,9 +19,15 @@ function accentOf(view: InvitationView | null): string {
   return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color) ? color : DEFAULT_ACCENT;
 }
 
-/** 貴賓邀請卡與回覆頁（免登入）：/i/<專屬 token 或公開報名 token> */
+/**
+ * 貴賓邀請卡與回覆頁（免登入）：/i/<專屬 token 或公開報名 token>
+ * LINE Login 版：/line/<token>（LIFF endpoint；第一次打開是 /line?liff.state=/<token>）
+ */
 export default function InvitationPage() {
-  const { token } = useParams();
+  const params = useParams();
+  const location = useLocation();
+  const isLineMode = location.pathname.startsWith(LIFF_ENDPOINT_PATH);
+  const token = params.token ?? (isLineMode ? tokenFromLiffState(location.search) ?? undefined : undefined);
   const [view, setView] = useState<InvitationView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -35,6 +44,8 @@ export default function InvitationPage() {
   }, [token]);
 
   useEffect(() => { void load(); }, [load]);
+  const line = useLineLogin(view, token, isLineMode);
+  const lineProfile = line.status === 'ready' ? line : null;
 
   const submit = async (draft: RsvpDraft) => {
     if (!view || draft.isAttending === null) return;
@@ -45,7 +56,8 @@ export default function InvitationPage() {
       p_shuttle: draft.isAttending ? draft.needsShuttle : null };
     const { data, error } = view.kind === 'personal'
       ? await supabase.rpc('submit_rsvp', common)
-      : await supabase.rpc('submit_registration', { ...common, p_name: draft.name, p_org: draft.org || null });
+      : await supabase.rpc('submit_registration', { ...common, p_name: draft.name, p_org: draft.org || null,
+          p_line: lineProfile ? { user_id: lineProfile.profile.userId, name: lineProfile.profile.displayName, is_friend: lineProfile.isFriend } : null });
     setIsSubmitting(false);
     const result = data as { ok: boolean; error?: string } | null;
     if (error || !result?.ok) { setSubmitError(invitationErrorMessage(result?.error)); return; }
@@ -66,6 +78,7 @@ export default function InvitationPage() {
   return (
     <Shell>
       <InvitationCardView view={view} accent={accent} />
+      <LineStatus state={line} orgName={view.org.name} lineOaUrl={view.card.line_oa_url} />
       {view.guest?.table_no != null && (
         <p className="rounded-2xl bg-white px-6 py-4 text-center text-lg shadow ring-1 ring-stone-200">
           您的座位：<b className="text-2xl" style={{ color: accent }}>第 {view.guest.table_no} 桌</b>
@@ -98,7 +111,8 @@ export default function InvitationPage() {
       )}
       {submitError && <p className="rounded-2xl bg-red-50 px-6 py-3 text-center text-red-700">{submitError}</p>}
       {showForm && (
-        <RsvpForm key={isEditing ? 'edit' : 'new'} kind={view.kind} guest={view.guest} accent={accent}
+        <RsvpForm key={`${isEditing ? 'edit' : 'new'}-${lineProfile?.profile.userId ?? ''}`} kind={view.kind} guest={view.guest} accent={accent}
+          initialName={lineProfile?.profile.displayName}
           isSubmitting={isSubmitting} onSubmit={(draft) => void submit(draft)} />
       )}
     </Shell>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import InvitationCardView from './InvitationCardView';
 import { fromTaipeiInput, isHttpsUrl, toTaipeiInput } from '../../lib/invitation';
+import { isValidLiffId, LIFF_ENDPOINT_PATH } from '../../lib/liff';
 import type { InvitationCard } from '../../lib/invitation';
 import type { Organization, OrgEvent } from '../../lib/types';
 
@@ -19,7 +20,7 @@ interface InvitationCardEditorProps {
 const inputClass = 'w-full rounded border border-stone-300 px-3 py-2 text-sm';
 const EMPTY: CardDraft = {
   is_enabled: false, is_public_open: false, headline: null, greeting: null, hero_image_url: null,
-  map_url: null, agenda: null, contact: null, deadline: null, show_table: false, line_oa_url: null,
+  map_url: null, agenda: null, contact: null, deadline: null, show_table: false, line_oa_url: null, liff_id: null,
 };
 
 function toDraft(card: InvitationCard | null): CardDraft {
@@ -36,7 +37,7 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
   const [message, setMessage] = useState<{ isError: boolean; text: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const set = <K extends keyof CardDraft>(key: K, value: CardDraft[K]) => setDraft((d) => ({ ...d, [key]: value }));
-  const text = (key: 'headline' | 'greeting' | 'hero_image_url' | 'map_url' | 'agenda' | 'contact' | 'line_oa_url') => ({
+  const text = (key: 'headline' | 'greeting' | 'hero_image_url' | 'map_url' | 'agenda' | 'contact' | 'line_oa_url' | 'liff_id') => ({
     value: draft[key] ?? '',
     onChange: (e: { target: { value: string } }) => set(key, e.target.value === '' ? null : e.target.value),
     disabled: !canWrite,
@@ -48,6 +49,10 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
       const value = draft[key];
       if (value && !isHttpsUrl(value)) { setMessage({ isError: true, text: `${label}必須是 https:// 開頭的網址` }); return; }
     }
+    if (draft.liff_id && !isValidLiffId(draft.liff_id)) {
+      setMessage({ isError: true, text: 'LIFF ID 格式不正確，應該像 2001234567-AbCdEfGh' });
+      return;
+    }
     setIsSaving(true);
     const error = await onSave({
       ...draft,
@@ -55,6 +60,7 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
       hero_image_url: blankToNull(draft.hero_image_url ?? ''), map_url: blankToNull(draft.map_url ?? ''),
       agenda: blankToNull(draft.agenda ?? ''), contact: blankToNull(draft.contact ?? ''),
       line_oa_url: blankToNull(draft.line_oa_url ?? ''),
+      liff_id: blankToNull(draft.liff_id ?? ''),
     });
     setIsSaving(false);
     setMessage(error ? { isError: true, text: error } : { isError: false, text: '已儲存邀請卡' });
@@ -76,6 +82,17 @@ export default function InvitationCardEditor({ org, event, card, canWrite, accen
         <textarea {...text('agenda')} placeholder={'活動流程，一行一項，例：\n11:00 貴賓報到\n11:30 午宴開始'} maxLength={2000} rows={4} className={inputClass} />
         <input {...text('contact')} placeholder="聯絡窗口，例：煜軒 0912-345-678" maxLength={200} className={inputClass} />
         <input {...text('line_oa_url')} placeholder="LINE 官方帳號加好友連結（https://lin.ee/…，選填）" className={inputClass} />
+        <details className="rounded border border-green-200 bg-green-50 px-3 py-2 text-xs text-green-900">
+          <summary className="cursor-pointer text-sm font-bold">LINE 登入版邀請卡（選填）</summary>
+          <input {...text('liff_id')} placeholder="LIFF ID，例：2001234567-AbCdEfGh" className={`${inputClass} mt-2 bg-white`} />
+          <p className="mt-1">填了之後，用 LINE 傳出的邀請會改成 LINE 登入連結，貴賓登入後系統記下他的 LINE。到 LINE Developers 的 LINE Login channel 設定：</p>
+          <ul className="ml-4 list-disc">
+            <li>LIFF 的 Endpoint URL：<code>{window.location.origin}{LIFF_ENDPOINT_PATH}</code></li>
+            <li>Scope 勾 <code>profile</code>、<code>openid</code>；Size 選 Full</li>
+            <li>Add friend option 選 On (Aggressive)：登入時直接詢問加官方帳號好友</li>
+            <li>Channel 的 Linked LINE Official Account 選米屋大家庭，才看得到是否已加好友</li>
+          </ul>
+        </details>
         <label className="block text-sm">回覆截止（台灣時間，空白＝不截止）
           <input type="datetime-local" value={toTaipeiInput(draft.deadline)} disabled={!canWrite}
             onChange={(e) => set('deadline', fromTaipeiInput(e.target.value))} className={inputClass} />
