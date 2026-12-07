@@ -1,25 +1,47 @@
 // 出席名單的純函式：命名、person 聚合、三來源統計（AC-12 的計算核心）
 import type { Attendee, AttendeeCategory } from './types';
 
+// 會員列的 guest_name／guest_org＝名單上改過的姓名、單位（只影響這場活動，會員資料不變），優先顯示
 export function attendeeName(attendee: Attendee): string {
-  return attendee.identities?.persons.name ?? attendee.guest_name ?? '（未命名）';
+  return attendee.guest_name ?? attendee.identities?.persons.name ?? '（未命名）';
 }
 
 export function attendeeAffiliation(attendee: Attendee): string | null {
+  if (attendee.guest_org) return attendee.guest_org;
   if (attendee.identities?.legal_entities) {
     const title = attendee.identities.title ? `·${attendee.identities.title}` : '';
     return `${attendee.identities.legal_entities.name}${title}`;
   }
-  return attendee.guest_org;
+  return null;
 }
 
 /** 唱名名單的唸法順序：職稱 → 單位 → 姓名（空白的略過）。職稱以名單上填的優先，其次會員身分的職稱 */
 export function rollCallParts(attendee: Attendee): string[] {
   const title = attendee.guest_title?.trim() || attendee.identities?.title?.trim() || '';
-  const org = attendee.identities
-    ? attendee.identities.legal_entities?.name ?? ''
-    : attendee.guest_org?.trim() ?? '';
+  const org = attendee.guest_org?.trim() || attendee.identities?.legal_entities?.name || '';
   return [title, org, attendeeName(attendee)].filter((part) => part.length > 0);
+}
+
+/** 名單編輯表單的姓名、單位欄預設值：會員列沒改過時帶會員資料 */
+export function editableNameOrg(attendee: Attendee): { name: string; org: string } {
+  return {
+    name: attendeeName(attendee),
+    org: attendee.guest_org ?? attendee.identities?.legal_entities?.name ?? '',
+  };
+}
+
+/**
+ * 名單上改姓名、單位要寫入的欄位。來賓列直接存；會員列只存跟會員資料不同的部分
+ * （相同或空白＝null，回到顯示會員資料），所以會員資料之後更正也會跟著顯示。
+ */
+export function nameOrgPatch(attendee: Attendee, name: string, org: string): { guest_name: string | null; guest_org: string | null } {
+  const trimmedName = name.trim();
+  const trimmedOrg = org.trim();
+  if (!attendee.identities) return { guest_name: trimmedName, guest_org: trimmedOrg || null };
+  return {
+    guest_name: trimmedName === attendee.identities.persons.name ? null : trimmedName,
+    guest_org: trimmedOrg === '' || trimmedOrg === attendee.identities.legal_entities?.name ? null : trimmedOrg,
+  };
 }
 
 /** 非會員列的類別標籤：來賓（含身分標籤）／現場報名；會員回 null（改顯示身分種類） */

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attendanceStats, categoryLabel, groupByPerson, rollCallParts } from './attendee';
+import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, groupByPerson, nameOrgPatch, rollCallParts } from './attendee';
 import type { Attendee } from './types';
 
 function makeAttendee(overrides: Partial<Attendee>): Attendee {
@@ -116,5 +116,36 @@ describe('rollCallParts（唱名順序：職稱 → 單位 → 姓名）', () =>
     const identities = { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } };
     expect(rollCallParts(makeAttendee({ identity_id: 'i1', identities, guest_title: '理事長' })))
       .toEqual(['理事長', '彰化農產', '林代表']);
+  });
+});
+
+describe('名單上改會員的姓名、單位（只改這場活動，不動會員資料）', () => {
+  const memberRow = (overrides: Partial<Attendee> = {}) => makeAttendee({
+    identity_id: 'i1',
+    identities: { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } },
+    ...overrides,
+  });
+
+  test('without overrides, member name and affiliation come from the member record', () => {
+    expect(attendeeName(memberRow())).toBe('林代表');
+    expect(attendeeAffiliation(memberRow())).toBe('彰化農產·總經理');
+  });
+
+  test('guest_name / guest_org on a member row override the member record', () => {
+    const a = memberRow({ guest_name: '林大代表', guest_org: '彰化農產股份有限公司' });
+    expect(attendeeName(a)).toBe('林大代表');
+    expect(attendeeAffiliation(a)).toBe('彰化農產股份有限公司');
+    expect(rollCallParts(a)).toEqual(['總經理', '彰化農產股份有限公司', '林大代表']);
+  });
+
+  test('nameOrgPatch: member row stores only what differs from the member record', () => {
+    expect(nameOrgPatch(memberRow(), '林代表', '彰化農產')).toEqual({ guest_name: null, guest_org: null });
+    expect(nameOrgPatch(memberRow(), ' 林大代表 ', '')).toEqual({ guest_name: '林大代表', guest_org: null });
+    expect(nameOrgPatch(memberRow(), '林代表', '新公司')).toEqual({ guest_name: null, guest_org: '新公司' });
+  });
+
+  test('nameOrgPatch: guest row always stores the typed values', () => {
+    const a = makeAttendee({ category: 'guest', guest_name: '王董', guest_org: '米屋' });
+    expect(nameOrgPatch(a, ' 王大董 ', ' ')).toEqual({ guest_name: '王大董', guest_org: null });
   });
 });

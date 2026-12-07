@@ -68,23 +68,28 @@ test('名單編輯：來賓可改姓名、單位；姓名不可空白', async ({
   expect(state.attendees[0]).toMatchObject({ guest_name: '王大董', guest_org: '米屋智農股份有限公司' });
 });
 
-test('名單編輯：會員列不顯示姓名、單位欄，也不送出', async ({ page }) => {
+test('名單編輯：會員列也能改姓名、單位，只存這場活動的名單', async ({ page }) => {
   const state = base();
   state.attendees = [{
     ...guest('ignored', null, '', null), seq_no: 1, category: 'member', identity_id: 'i1', guest_name: null,
-    identities: { id: 'i1', kind: 'individual_member', title: null, persons: { id: 'p1', name: '林會員', mobile: null },
-      legal_entities: null, memberships: [] },
+    identities: { id: 'i1', kind: 'group_rep', title: '總經理', persons: { id: 'p1', name: '林會員', mobile: null },
+      legal_entities: { name: '彰化農產' }, memberships: [] },
   } as never];
   await mockSupabase(page, state);
   await loginAs(page);
   await page.goto('/o/miwu/events/ev-1');
   await page.getByRole('button', { name: '編輯' }).click();
-  await expect(page.getByText('會員的姓名、單位請到「會員」頁修改')).toBeVisible();
-  await expect(page.getByLabel('姓名')).toHaveCount(0);
-  await page.getByLabel('備註').fill('坐輪椅');
+  await expect(page.getByLabel('姓名')).toHaveValue('林會員');
+  await expect(page.getByLabel('單位')).toHaveValue('彰化農產');
+  await expect(page.getByText('會員資料不變')).toBeVisible();
+
+  await page.getByLabel('姓名').fill('林大會員');
   await page.getByRole('button', { name: '儲存' }).click();
-  await expect(page.getByText('📝 坐輪椅')).toBeVisible();
-  expect(state.attendees[0]).toMatchObject({ guest_name: null, note: '坐輪椅' });
+  await expect(page.getByRole('button', { name: '林大會員 除名' })).toBeVisible();
+  // 單位沒改＝不存（仍顯示會員資料）；姓名改了＝存在名單列
+  expect(state.attendees[0]).toMatchObject({ guest_name: '林大會員', guest_org: null });
+  expect((state.attendees[0] as { identities: { persons: { name: string } } }).identities.persons.name).toBe('林會員');
+  expect(state.writes?.some((w) => w.includes('/persons'))).toBe(false);
 });
 
 test('匯出名單 CSV：含序號與不出席的人', async ({ page }) => {
