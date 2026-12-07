@@ -71,7 +71,7 @@ test('名單編輯：來賓可改姓名、單位；姓名不可空白', async ({
   expect(state.rpcBodies?.['/rest/v1/rpc/rename_attendee']).toEqual([
     { p_attendee: attendeeId, p_name: '王大董', p_org: '米屋智農股份有限公司' },
   ]);
-  await expect(page.getByText('「會員」頁的資料也會一起改')).toHaveCount(0);
+  await expect(page.getByText('其他活動名單上的這個人也會一起改')).toHaveCount(0);
 });
 
 test('名單編輯：只改備註不呼叫改名', async ({ page }) => {
@@ -100,7 +100,7 @@ test('名單編輯：會員列改姓名、單位，會員資料一起改', async
   await page.getByRole('button', { name: '編輯' }).click();
   await expect(page.getByLabel('姓名')).toHaveValue('林會員');
   await expect(page.getByLabel('單位')).toHaveValue('彰化農產');
-  await expect(page.getByText('「會員」頁的資料也會一起改')).toBeVisible();
+  await expect(page.getByText('其他活動名單上的這個人也會一起改')).toBeVisible();
 
   await page.getByLabel('姓名').fill('林大會員');
   await page.getByRole('button', { name: '儲存' }).click();
@@ -117,7 +117,7 @@ test('名單編輯：沒有會員權限時顯示原因、不關閉表單', async
   await loginAs(page);
   await page.goto('/o/miwu/events/ev-1');
   await page.getByRole('button', { name: '編輯' }).click();
-  await expect(page.getByText('「會員」頁的資料也會一起改')).toBeVisible();
+  await expect(page.getByText('其他活動名單上的這個人也會一起改')).toBeVisible();
   await page.getByLabel('姓名').fill('陳大農友');
   await page.getByRole('button', { name: '儲存' }).click();
   await expect(page.getByText('沒有修改會員資料的權限，姓名、單位沒有改')).toBeVisible();

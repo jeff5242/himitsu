@@ -82,7 +82,7 @@ export default function GuestDetailEditor({ attendee, onDone }: GuestDetailEdito
       <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="備註" aria-label="備註" maxLength={500}
         className="min-w-48 flex-1 rounded border border-stone-300 px-2 py-1" />
       {isLinkedToMember && (
-        <p className="w-full text-xs text-stone-500">會員：改姓名、單位時，「會員」頁的資料也會一起改。</p>
+        <p className="w-full text-xs text-stone-500">會員：改姓名、單位時，「會員」頁和其他活動名單上的這個人也會一起改。</p>
       )}
       <button type="submit" className="rounded bg-amber-600 px-3 py-1 font-bold text-white">儲存</button>
       <button type="button" onClick={() => void onDone(null)} className="text-stone-500">取消</button>

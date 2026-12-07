@@ -1,7 +1,7 @@
 -- ============================================================================
 -- HiMitsu L34 名單改姓名／單位（會員資料一起改）測試——結果表格版
 -- 用法：Supabase SQL Editor 整段貼上執行，PASS/FAIL 直接顯示在 Results 表格。
--- 前置：需已執行 migration 20261207000023_rename_attendee.sql。
+-- 前置：需已執行 migration 20261207000023_rename_attendee.sql、20261207000024_rename_attendee_all_events.sql。
 -- 安全性：測試資料用 rntest 前綴、函式內自我清除。
 -- ============================================================================
 
@@ -35,6 +35,8 @@ DECLARE
   U_STAFF CONSTANT UUID := 'ffffffff-0000-4000-8000-000000000342';
   v_event UUID; v_guest UUID; v_cat UUID; v_rep UUID;
   v_p_cat UUID; v_p_rep UUID; v_entity UUID; v_identity UUID;
+  v_event2 UUID; v_cat2 UUID; v_rep2 UUID; v_rep2b UUID; v_guest2 UUID; v_entity2 UUID; v_identity2 UUID;
+  r2 RECORD;
   j JSON; r RECORD; p RECORD;
 BEGIN
   PERFORM pg_temp.himitsu_rn_cleanup();
@@ -128,6 +130,45 @@ BEGIN
   IF j->>'error' = 'org_too_long' AND r.guest_name = '陳大農友' AND p.name = '陳大農友' AND p.affiliation = '芳苑鄉' THEN
     item := 'N6'; result := 'PASS：姓名空白、單位過長都擋下，資料不變';
   ELSE item := 'N6'; result := format('FAIL：%s／%s／%s', j::text, r.guest_name, p.name); END IF;
+  RETURN NEXT;
+
+  -- 第二場活動：同一個人的分類匯入列（已除名、抄了舊姓名）、同一會員身分列、另一個會員身分列、同名來賓
+  INSERT INTO himitsu.events(org_id, name, kind) VALUES (ORG, '測試春酒', 'banquet') RETURNING id INTO v_event2;
+  INSERT INTO himitsu.legal_entities(org_id, name) VALUES (ORG, '溪州米廠') RETURNING id INTO v_entity2;
+  INSERT INTO himitsu.identities(org_id, person_id, entity_id, kind, title)
+  VALUES (ORG, v_p_rep, v_entity2, 'group_rep', '董事') RETURNING id INTO v_identity2;
+  INSERT INTO himitsu.event_attendees(org_id, event_id, category, source, person_id, guest_name, guest_org, removed_at)
+  VALUES (ORG, v_event2, 'guest', 'import', v_p_cat, '陳大農友', '芳苑鄉', NOW()) RETURNING id INTO v_cat2;
+  INSERT INTO himitsu.event_attendees(org_id, event_id, category, source, identity_id)
+  VALUES (ORG, v_event2, 'member', 'import', v_identity) RETURNING id INTO v_rep2;
+  INSERT INTO himitsu.event_attendees(org_id, event_id, category, source, identity_id, guest_name)
+  VALUES (ORG, v_event2, 'member', 'import', v_identity2, '舊覆寫') RETURNING id INTO v_rep2b;
+  INSERT INTO himitsu.event_attendees(org_id, event_id, category, source, guest_name, guest_org)
+  VALUES (ORG, v_event2, 'guest', 'import', '陳大農友', '芳苑鄉') RETURNING id INTO v_guest2;
+
+  -- N7：分類匯入的列改名 → 其他活動同一人的列（含已除名）一起改；同名來賓不動
+  PERFORM pg_temp.himitsu_rn_as(U_SEC);
+  j := himitsu.rename_attendee(v_cat, '陳農友', '大城鄉');
+  EXECUTE 'RESET ROLE';
+  SELECT guest_name, guest_org INTO r FROM himitsu.event_attendees WHERE id = v_cat2;
+  SELECT guest_name, guest_org INTO r2 FROM himitsu.event_attendees WHERE id = v_guest2;
+  IF (j->>'other_events')::int = 1 AND r.guest_name = '陳農友' AND r.guest_org = '大城鄉'
+     AND r2.guest_name = '陳大農友' AND r2.guest_org = '芳苑鄉' THEN
+    item := 'N7'; result := 'PASS：其他活動同一人的列一起改，同名來賓不動';
+  ELSE item := 'N7'; result := format('FAIL：%s／%s／%s／%s', j::text, r.guest_name, r.guest_org, r2.guest_name); END IF;
+  RETURN NEXT;
+
+  -- N8：會員身分列改名改單位 → 其他活動同一身分的列帶新單位；另一個身分只跟著改名、單位仍是自己的法人
+  PERFORM pg_temp.himitsu_rn_as(U_SEC);
+  j := himitsu.rename_attendee(v_rep, '林代表', '彰化農產三廠');
+  EXECUTE 'RESET ROLE';
+  SELECT guest_name, guest_org INTO r FROM himitsu.event_attendees WHERE id = v_rep2;
+  SELECT guest_name, guest_org INTO r2 FROM himitsu.event_attendees WHERE id = v_rep2b;
+  IF (j->>'other_events')::int = 1 AND r.guest_name IS NULL AND r.guest_org = '彰化農產三廠'
+     AND r2.guest_name IS NULL AND r2.guest_org IS NULL
+     AND (SELECT name FROM himitsu.persons WHERE id = v_p_rep) = '林代表' THEN
+    item := 'N8'; result := 'PASS：同一身分帶新單位，另一個身分只改名、法人不動';
+  ELSE item := 'N8'; result := format('FAIL：%s／%s／%s／%s／%s', j::text, r.guest_name, r.guest_org, r2.guest_name, r2.guest_org); END IF;
   RETURN NEXT;
 
   PERFORM pg_temp.himitsu_rn_cleanup();
