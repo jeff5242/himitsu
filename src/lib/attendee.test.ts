@@ -95,10 +95,10 @@ describe('categoryLabel', () => {
   });
 });
 
-describe('rollCallParts（唱名順序：職稱 → 單位 → 姓名）', () => {
-  test('guest: title, org, name in that order', () => {
+describe('rollCallParts（唱名順序：單位 → 職稱 → 姓名）', () => {
+  test('guest: org, title, name in that order', () => {
     const a = makeAttendee({ category: 'guest', guest_name: '王大明', guest_org: '米屋智農', guest_title: '董事長' });
-    expect(rollCallParts(a)).toEqual(['董事長', '米屋智農', '王大明']);
+    expect(rollCallParts(a)).toEqual(['米屋智農', '董事長', '王大明']);
   });
 
   test('skips empty title and org', () => {
@@ -109,13 +109,13 @@ describe('rollCallParts（唱名順序：職稱 → 單位 → 姓名）', () =>
 
   test('member representative: identity title and legal entity name, not the combined affiliation', () => {
     const identities = { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } };
-    expect(rollCallParts(makeAttendee({ identity_id: 'i1', identities }))).toEqual(['總經理', '彰化農產', '林代表']);
+    expect(rollCallParts(makeAttendee({ identity_id: 'i1', identities }))).toEqual(['彰化農產', '總經理', '林代表']);
   });
 
   test('guest_title overrides the member identity title', () => {
     const identities = { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } };
     expect(rollCallParts(makeAttendee({ identity_id: 'i1', identities, guest_title: '理事長' })))
-      .toEqual(['理事長', '彰化農產', '林代表']);
+      .toEqual(['彰化農產', '理事長', '林代表']);
   });
 });
 
@@ -135,7 +135,7 @@ describe('名單上改會員的姓名、單位（只改這場活動，不動會�
     const a = memberRow({ guest_name: '林大代表', guest_org: '彰化農產股份有限公司' });
     expect(attendeeName(a)).toBe('林大代表');
     expect(attendeeAffiliation(a)).toBe('彰化農產股份有限公司');
-    expect(rollCallParts(a)).toEqual(['總經理', '彰化農產股份有限公司', '林大代表']);
+    expect(rollCallParts(a)).toEqual(['彰化農產股份有限公司', '總經理', '林大代表']);
   });
 
   test('nameOrgPatch: member row stores only what differs from the member record', () => {

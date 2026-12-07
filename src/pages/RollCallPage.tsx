@@ -128,7 +128,7 @@ export default function RollCallPage() {
       <ol className="space-y-3">
         {visible.map((a, index) => {
           const isCalled = calledSet.has(a.id);
-          // 依主持人唸的順序排：職稱 → 單位 → 姓名（姓名最大）
+          // 依主持人唸的順序排：單位 → 職稱 → 姓名（姓名最大）
           const prefix = rollCallParts(a).slice(0, -1);
           return (
             <li key={a.id}

@@ -44,8 +44,8 @@ test('名單勾唱名 → 唱名名單只列已報到者、依名單順序', asy
   await expect(page.getByRole('heading', { name: '📣 唱名名單' })).toBeVisible();
   const names = page.locator('ol li p.text-4xl');
   await expect(names).toHaveText(['王董', '李總']);
-  // 唸法順序：職稱 → 單位 → 姓名
-  await expect(page.locator('ol li').first()).toHaveText(/^1\s*董事長\s*米屋智農\s*王董/);
+  // 唸法順序：單位 → 職稱 → 姓名
+  await expect(page.locator('ol li').first()).toHaveText(/^1\s*米屋智農\s*董事長\s*王董/);
   await expect(page.locator('ol li').nth(1)).toHaveText(/^2\s*彰化縣農會\s*李總/);
   await expect(page.getByText('尚未報到 1 位（展開）')).toBeVisible();
   await page.locator('ol li').first().getByRole('button', { name: '✓ 已唱名' }).click();
