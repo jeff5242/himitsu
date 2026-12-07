@@ -12,7 +12,7 @@ import { EVENT_STATUS_BADGE_CLASS, EVENT_STATUS_LABELS } from '../lib/labels';
 import type { Attendee, EventStatus, OrgEvent } from '../lib/types';
 
 const ATTENDEE_SELECT =
-  '*, identities(id, kind, title, persons(id, name, mobile), legal_entities(name), memberships(id, member_no, status))';
+  '*, identities(id, kind, title, persons(id, name, mobile, affiliation), legal_entities(name), memberships(id, member_no, status))';
 
 type TabKey = 'roster' | 'invitation' | 'checkin' | 'tables' | 'dashboard';
 

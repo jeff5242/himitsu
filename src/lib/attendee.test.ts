@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, groupByPerson, nameOrgPatch, rollCallParts } from './attendee';
+import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, editableNameOrg, groupByPerson, rollCallParts } from './attendee';
 import type { Attendee } from './types';
 
 function makeAttendee(overrides: Partial<Attendee>): Attendee {
@@ -119,7 +119,7 @@ describe('rollCallParts（唱名順序：單位 → 職稱 → 姓名）', () =>
   });
 });
 
-describe('名單上改會員的姓名、單位（只改這場活動，不動會員資料）', () => {
+describe('名單上的會員姓名、單位', () => {
   const memberRow = (overrides: Partial<Attendee> = {}) => makeAttendee({
     identity_id: 'i1',
     identities: { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } },
@@ -138,14 +138,13 @@ describe('名單上改會員的姓名、單位（只改這場活動，不動會�
     expect(rollCallParts(a)).toEqual(['彰化農產股份有限公司', '總經理', '林大代表']);
   });
 
-  test('nameOrgPatch: member row stores only what differs from the member record', () => {
-    expect(nameOrgPatch(memberRow(), '林代表', '彰化農產')).toEqual({ guest_name: null, guest_org: null });
-    expect(nameOrgPatch(memberRow(), ' 林大代表 ', '')).toEqual({ guest_name: '林大代表', guest_org: null });
-    expect(nameOrgPatch(memberRow(), '林代表', '新公司')).toEqual({ guest_name: null, guest_org: '新公司' });
-  });
-
-  test('nameOrgPatch: guest row always stores the typed values', () => {
-    const a = makeAttendee({ category: 'guest', guest_name: '王董', guest_org: '米屋' });
-    expect(nameOrgPatch(a, ' 王大董 ', ' ')).toEqual({ guest_name: '王大董', guest_org: null });
+  test('editableNameOrg: member row prefills member name, entity name, else person affiliation', () => {
+    expect(editableNameOrg(memberRow())).toEqual({ name: '林代表', org: '彰化農產' });
+    const individual = makeAttendee({
+      identity_id: 'i2',
+      identities: { ...memberIdentity('p2', '張會員')!, persons: { id: 'p2', name: '張會員', mobile: null, affiliation: '芳苑鄉' } },
+    });
+    expect(editableNameOrg(individual)).toEqual({ name: '張會員', org: '芳苑鄉' });
+    expect(editableNameOrg(memberRow({ guest_org: '彰化農產二廠' })).org).toBe('彰化農產二廠');
   });
 });

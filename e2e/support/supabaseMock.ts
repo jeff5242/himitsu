@@ -153,6 +153,17 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
         ? { ...a, called_at: isCalled ? '2027-01-08T04:00:00Z' : null } : a));
       return json({ ok: true });
     }
+    if (path === '/rest/v1/rpc/rename_attendee') {
+      if (state.rpcResults?.rename_attendee) return json(state.rpcResults.rename_attendee);
+      const { p_attendee: id, p_name: name, p_org: org } = body() as { p_attendee: string; p_name: string; p_org: string };
+      state.attendees = state.attendees.map((a) => {
+        if (a.id !== id) return a;
+        const row = a as Record<string, unknown> & { identities?: { persons: Record<string, unknown> } | null };
+        if (!row.identities) return { ...a, guest_name: name.trim(), guest_org: org.trim() || null };
+        return { ...a, guest_name: null, identities: { ...row.identities, persons: { ...row.identities.persons, name: name.trim() } } };
+      });
+      return json({ ok: true });
+    }
     if (path === '/rest/v1/event_invitations') {
       if (method === 'POST') {
         state.invitation = { public_token: 'pub-tok', ...(state.invitation ?? {}), ...body() };

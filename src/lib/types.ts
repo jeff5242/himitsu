@@ -142,7 +142,8 @@ export interface Attendee {
     id: string;
     kind: IdentityKind;
     title: string | null;
-    persons: { id: string; name: string; mobile: string | null };
+    /** affiliation：成員單位（名單編輯時帶入；只有活動頁的查詢會取） */
+    persons: { id: string; name: string; mobile: string | null; affiliation?: string | null };
     legal_entities: { name: string } | null;
     memberships: { id: string; member_no: string; status: MembershipStatus }[];
   } | null;

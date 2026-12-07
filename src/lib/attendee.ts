@@ -1,7 +1,7 @@
 // 出席名單的純函式：命名、person 聚合、三來源統計（AC-12 的計算核心）
 import type { Attendee, AttendeeCategory } from './types';
 
-// 會員列的 guest_name／guest_org＝名單上改過的姓名、單位（只影響這場活動，會員資料不變），優先顯示
+// guest_name／guest_org 優先：會員列的 guest_org＝跟所屬法人不同的單位（rename_attendee 寫入）
 export function attendeeName(attendee: Attendee): string {
   return attendee.guest_name ?? attendee.identities?.persons.name ?? '（未命名）';
 }
@@ -22,25 +22,11 @@ export function rollCallParts(attendee: Attendee): string[] {
   return [org, title, attendeeName(attendee)].filter((part) => part.length > 0);
 }
 
-/** 名單編輯表單的姓名、單位欄預設值：會員列沒改過時帶會員資料 */
+/** 名單編輯表單的姓名、單位欄預設值：會員列帶會員資料 */
 export function editableNameOrg(attendee: Attendee): { name: string; org: string } {
   return {
     name: attendeeName(attendee),
-    org: attendee.guest_org ?? attendee.identities?.legal_entities?.name ?? '',
-  };
-}
-
-/**
- * 名單上改姓名、單位要寫入的欄位。來賓列直接存；會員列只存跟會員資料不同的部分
- * （相同或空白＝null，回到顯示會員資料），所以會員資料之後更正也會跟著顯示。
- */
-export function nameOrgPatch(attendee: Attendee, name: string, org: string): { guest_name: string | null; guest_org: string | null } {
-  const trimmedName = name.trim();
-  const trimmedOrg = org.trim();
-  if (!attendee.identities) return { guest_name: trimmedName, guest_org: trimmedOrg || null };
-  return {
-    guest_name: trimmedName === attendee.identities.persons.name ? null : trimmedName,
-    guest_org: trimmedOrg === '' || trimmedOrg === attendee.identities.legal_entities?.name ? null : trimmedOrg,
+    org: attendee.guest_org ?? attendee.identities?.legal_entities?.name ?? attendee.identities?.persons.affiliation ?? '',
   };
 }
 
