@@ -45,6 +45,48 @@ test('接駁按鈕、備註編輯，並出現在接駁名單', async ({ page }) 
   await expect(page.getByRole('cell', { name: '高鐵台中站接' })).toBeVisible();
 });
 
+test('名單編輯：來賓可改姓名、單位；姓名不可空白', async ({ page }) => {
+  const state = base();
+  state.attendees = [{ ...guest('王董', '米屋智農', '貴賓', 3), seq_no: 1 } as never];
+  await mockSupabase(page, state);
+  await loginAs(page);
+  await page.goto('/o/miwu/events/ev-1');
+  await page.getByRole('button', { name: '編輯' }).click();
+  await expect(page.getByLabel('姓名')).toHaveValue('王董');
+  await expect(page.getByLabel('單位')).toHaveValue('米屋智農');
+
+  await page.getByLabel('姓名').fill('   ');
+  await page.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByText('姓名不可空白')).toBeVisible();
+  expect(state.writes?.filter((w) => w.startsWith('PATCH')) ?? []).toHaveLength(0);
+
+  await page.getByLabel('姓名').fill('王大董');
+  await page.getByLabel('單位').fill('米屋智農股份有限公司');
+  await page.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByRole('button', { name: '王大董 除名' })).toBeVisible();
+  await expect(page.getByText('米屋智農股份有限公司')).toBeVisible();
+  expect(state.attendees[0]).toMatchObject({ guest_name: '王大董', guest_org: '米屋智農股份有限公司' });
+});
+
+test('名單編輯：會員列不顯示姓名、單位欄，也不送出', async ({ page }) => {
+  const state = base();
+  state.attendees = [{
+    ...guest('ignored', null, '', null), seq_no: 1, category: 'member', identity_id: 'i1', guest_name: null,
+    identities: { id: 'i1', kind: 'individual_member', title: null, persons: { id: 'p1', name: '林會員', mobile: null },
+      legal_entities: null, memberships: [] },
+  } as never];
+  await mockSupabase(page, state);
+  await loginAs(page);
+  await page.goto('/o/miwu/events/ev-1');
+  await page.getByRole('button', { name: '編輯' }).click();
+  await expect(page.getByText('會員的姓名、單位請到「會員」頁修改')).toBeVisible();
+  await expect(page.getByLabel('姓名')).toHaveCount(0);
+  await page.getByLabel('備註').fill('坐輪椅');
+  await page.getByRole('button', { name: '儲存' }).click();
+  await expect(page.getByText('📝 坐輪椅')).toBeVisible();
+  expect(state.attendees[0]).toMatchObject({ guest_name: null, note: '坐輪椅' });
+});
+
 test('匯出名單 CSV：含序號與不出席的人', async ({ page }) => {
   const state = base();
   state.attendees = [

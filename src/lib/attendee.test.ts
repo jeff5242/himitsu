@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attendanceStats, categoryLabel, groupByPerson } from './attendee';
+import { attendanceStats, categoryLabel, groupByPerson, rollCallParts } from './attendee';
 import type { Attendee } from './types';
 
 function makeAttendee(overrides: Partial<Attendee>): Attendee {
@@ -92,5 +92,29 @@ describe('categoryLabel', () => {
 
   test('returns null for members (they show their identity kind instead)', () => {
     expect(categoryLabel(makeAttendee({ category: 'member', identity_id: 'i1' }))).toBeNull();
+  });
+});
+
+describe('rollCallParts（唱名順序：職稱 → 單位 → 姓名）', () => {
+  test('guest: title, org, name in that order', () => {
+    const a = makeAttendee({ category: 'guest', guest_name: '王大明', guest_org: '米屋智農', guest_title: '董事長' });
+    expect(rollCallParts(a)).toEqual(['董事長', '米屋智農', '王大明']);
+  });
+
+  test('skips empty title and org', () => {
+    expect(rollCallParts(makeAttendee({ category: 'guest', guest_name: '陳主任' }))).toEqual(['陳主任']);
+    expect(rollCallParts(makeAttendee({ category: 'guest', guest_name: '甲', guest_org: '二林鎮', guest_title: ' ' })))
+      .toEqual(['二林鎮', '甲']);
+  });
+
+  test('member representative: identity title and legal entity name, not the combined affiliation', () => {
+    const identities = { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } };
+    expect(rollCallParts(makeAttendee({ identity_id: 'i1', identities }))).toEqual(['總經理', '彰化農產', '林代表']);
+  });
+
+  test('guest_title overrides the member identity title', () => {
+    const identities = { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } };
+    expect(rollCallParts(makeAttendee({ identity_id: 'i1', identities, guest_title: '理事長' })))
+      .toEqual(['理事長', '彰化農產', '林代表']);
   });
 });

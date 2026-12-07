@@ -13,6 +13,15 @@ export function attendeeAffiliation(attendee: Attendee): string | null {
   return attendee.guest_org;
 }
 
+/** 唱名名單的唸法順序：職稱 → 單位 → 姓名（空白的略過）。職稱以名單上填的優先，其次會員身分的職稱 */
+export function rollCallParts(attendee: Attendee): string[] {
+  const title = attendee.guest_title?.trim() || attendee.identities?.title?.trim() || '';
+  const org = attendee.identities
+    ? attendee.identities.legal_entities?.name ?? ''
+    : attendee.guest_org?.trim() ?? '';
+  return [title, org, attendeeName(attendee)].filter((part) => part.length > 0);
+}
+
 /** 非會員列的類別標籤：來賓（含身分標籤）／現場報名；會員回 null（改顯示身分種類） */
 export function categoryLabel(attendee: Attendee): string | null {
   if (attendee.category === 'member') return null;

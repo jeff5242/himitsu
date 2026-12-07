@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useOrg } from '../hooks/useOrg';
-import { attendeeAffiliation, attendeeName } from '../lib/attendee';
+import { attendeeName, rollCallParts } from '../lib/attendee';
 import { rollCallList } from '../lib/seats';
 import type { Attendee, OrgEvent } from '../lib/types';
 
@@ -128,15 +128,18 @@ export default function RollCallPage() {
       <ol className="space-y-3">
         {visible.map((a, index) => {
           const isCalled = calledSet.has(a.id);
-          const subtitle = [a.guest_title ?? a.identities?.title, attendeeAffiliation(a)].filter(Boolean).join('・');
+          // 依主持人唸的順序排：職稱 → 單位 → 姓名（姓名最大）
+          const prefix = rollCallParts(a).slice(0, -1);
           return (
             <li key={a.id}
               className={`flex flex-wrap items-center gap-4 rounded-2xl border px-5 py-4 ${isCalled
                 ? 'border-stone-800 bg-stone-900 text-stone-500' : 'border-amber-300/40 bg-stone-900'}`}>
               <span className="w-10 text-right text-2xl font-bold tabular-nums text-stone-500">{index + 1}</span>
-              <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-1">
+                {prefix.map((part, i) => (
+                  <span key={i} className={`text-2xl font-bold ${isCalled ? 'text-stone-500' : 'text-stone-300'}`}>{part}</span>
+                ))}
                 <p className={`text-4xl font-black ${isCalled ? 'line-through decoration-2' : ''}`}>{attendeeName(a)}</p>
-                {subtitle && <p className="mt-1 text-xl text-stone-400">{subtitle}</p>}
               </div>
               {a.table_no !== null && <span className="text-xl text-stone-400">第 {a.table_no} 桌</span>}
               {isViewOnly ? (
