@@ -39,3 +39,8 @@ export const INVITE_ERROR_MESSAGES: Record<string, string> = {
   expired: '這份邀請已過期',
   email_mismatch: '登入的 Email 與受邀 Email 不符',
 };
+
+/** 團隊頁能不能改這個帳號的身分：要有帳號管理權；負責人的帳號、自己的帳號不能在這裡改（DB 的 guard_org_users 也會擋負責人） */
+export function canChangeRole(member: { user_id: string; role: Role }, myUserId: string | null, canManage: boolean): boolean {
+  return canManage && member.role !== 'owner' && member.user_id !== myUserId;
+}

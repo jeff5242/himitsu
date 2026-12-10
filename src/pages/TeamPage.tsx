@@ -4,16 +4,21 @@ import { useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useOrg } from '../hooks/useOrg';
 import OrgLayout from '../components/OrgLayout';
-import { INVITABLE_ROLES, INVITE_ERROR_MESSAGES, ROLE_LABELS } from '../lib/roles';
+import TeamMemberRow from '../components/team/TeamMemberRow';
+import { useAuth } from '../lib/auth';
+import { canChangeRole, INVITABLE_ROLES, INVITE_ERROR_MESSAGES, ROLE_LABELS } from '../lib/roles';
 import type { Role } from '../lib/roles';
 import type { Invitation, OrgUser } from '../lib/types';
 
-/** 團隊頁：協會帳號清單＋新增帳號（對方用 Email 驗證碼登入即加入）、待登入、作廢 */
+/** 團隊頁：協會帳號清單（負責人／秘書長可改別人的身分）＋新增帳號（對方用 Email 驗證碼登入即加入）、待登入、作廢 */
 export default function TeamPage() {
   const { slug } = useParams();
   const { org, myRole, can, isLoading, error } = useOrg(slug);
   const [members, setMembers] = useState<OrgUser[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [roleNotice, setRoleNotice] = useState<string | null>(null);
+  const { session } = useAuth();
+  const myUserId = session?.user.id ?? null;
 
   const canManage = can('org_users.manage');
 
@@ -40,23 +45,40 @@ export default function TeamPage() {
     void reload();
   }, [reload]);
 
+  // RLS（org_users.manage）＋guard_org_users（負責人的帳號只有負責人能動）在 DB 端把關
+  const saveRole = async (member: OrgUser, role: Role) => {
+    if (!org) return;
+    const name = member.email ?? member.user_id.slice(0, 8);
+    const { data, error: saveError } = await supabase
+      .from('org_users')
+      .update({ role })
+      .eq('org_id', org.id)
+      .eq('user_id', member.user_id)
+      .select();
+    if (saveError) { setRoleNotice(`改身分失敗：${saveError.message}`); return; }
+    if (!data?.length) { setRoleNotice('改身分被拒（沒有帳號管理權限）'); return; }
+    setRoleNotice(`已把 ${name} 改成「${ROLE_LABELS[role]}」。對方重新整理頁面後生效。`);
+    await reload();
+  };
+
   if (isLoading) return <p className="p-8 text-stone-400">載入中…</p>;
   if (error || !org) return <p className="p-8 text-red-600">{error ?? '找不到協會'}</p>;
 
   return (
     <OrgLayout org={org} myRole={myRole}>
       <h2 className="text-lg font-bold">團隊帳號（{members.length}）</h2>
+      {canManage && (
+        <p className="text-xs text-stone-500">要改身分，在帳號旁的選單選新的身分，按「儲存」。要能改「設定」頁，必須選「秘書長」。</p>
+      )}
+      {roleNotice && <p className="text-sm text-amber-700">{roleNotice}</p>}
       <section className="bg-white rounded-xl shadow divide-y divide-stone-100 text-sm">
         {members.map((member) => (
-          <div key={member.user_id} className="p-3 flex items-center gap-3">
-            <span className="font-medium">{member.email ?? member.user_id.slice(0, 8)}</span>
-            <span className="text-xs rounded-full bg-stone-100 px-2 py-0.5 text-stone-500">
-              {ROLE_LABELS[member.role]}
-            </span>
-            {member.status !== 'active' && (
-              <span className="text-xs text-red-500">{member.status}</span>
-            )}
-          </div>
+          <TeamMemberRow
+            key={`${member.user_id}:${member.role}`}
+            member={member}
+            isEditable={canChangeRole(member, myUserId, canManage)}
+            onSaveRole={saveRole}
+          />
         ))}
       </section>
 

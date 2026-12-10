@@ -13,7 +13,7 @@ function supabaseHost(): string {
 
 export const HOST = supabaseHost();
 export const STORAGE_KEY = `sb-${HOST.split('.')[0]}-auth-token`;
-const USER_ID = '00000000-0000-4000-8000-0000000000aa';
+export const USER_ID = '00000000-0000-4000-8000-0000000000aa';
 export const ORG = { id: 'org-1', slug: 'miwu', name: '米屋智農', logo_url: null, theme_color: null };
 export const EVENT = { id: 'ev-1', org_id: 'org-1', name: '2026 忘年會', kind: 'banquet', status: 'open', starts_at: null, venue: null };
 
@@ -63,6 +63,9 @@ export interface MockState {
   registrations?: Record<string, unknown>[];
   invitationView?: Record<string, unknown>;
   rpcResults?: Record<string, unknown>;
+  /** 團隊帳號；省略＝只有自己（秘書長）。orgUsersDeny＝PATCH 被 RLS 擋（回空陣列） */
+  orgUsers?: { user_id: string; role: string; email: string; status: string; created_at?: string }[];
+  orgUsersDeny?: boolean;
 }
 
 /** PostgREST 查詢參數 `col=eq.value` 取值 */
@@ -96,7 +99,17 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
 
     if (path.startsWith('/auth/v1/')) return json({ user: fakeSession().user });
     if (path === '/rest/v1/organizations') return one([ORG]);
-    if (path === '/rest/v1/org_users') return one([{ role: 'secretary_general', user_id: USER_ID, email: 'staff@example.com', status: 'active' }]);
+    if (path === '/rest/v1/org_users') {
+      const rows = state.orgUsers ?? [{ role: 'secretary_general', user_id: USER_ID, email: 'staff@example.com', status: 'active' }];
+      const userId = eqParam(url, 'user_id');
+      if (method === 'PATCH') {
+        if (state.orgUsersDeny) return json([]);
+        const patch = body();
+        state.orgUsers = rows.map((r) => (r.user_id === userId ? { ...r, ...patch } as typeof r : r));
+        return json(state.orgUsers.filter((r) => r.user_id === userId));
+      }
+      return one(userId ? rows.filter((r) => r.user_id === userId) : rows);
+    }
     if (path === '/rest/v1/role_permissions') {
       return json(['events.write', 'checkin.write', 'persons.write', 'org_settings.write', 'org_users.manage'].map((perm) => ({ perm })));
     }
