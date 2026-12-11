@@ -8,6 +8,7 @@ import CheckinTab from '../components/event/CheckinTab';
 import TablesTab from '../components/event/TablesTab';
 import DashboardTab from '../components/event/DashboardTab';
 import InvitationTab from '../components/event/InvitationTab';
+import EventResetPanel from '../components/event/EventResetPanel';
 import { EVENT_STATUS_BADGE_CLASS, EVENT_STATUS_LABELS } from '../lib/labels';
 import type { Attendee, EventStatus, OrgEvent } from '../lib/types';
 
@@ -32,6 +33,8 @@ export default function EventPage() {
   const [attendees, setAttendees] = useState<Attendee[]>([]);
   const [tab, setTab] = useState<TabKey>('roster');
   const [notice, setNotice] = useState<string | null>(null);
+  const [okNotice, setOkNotice] = useState<string | null>(null);
+  const [isResetOpen, setIsResetOpen] = useState(false);
 
   const reload = useCallback(async () => {
     if (!org || !eventId) return;
@@ -56,7 +59,14 @@ export default function EventPage() {
     const { data, error: updateError } = await supabase
       .from('events').update({ status }).eq('id', event.id).select();
     if (updateError || !data?.length) setNotice('狀態變更被拒（權限不足）');
-    else { setNotice(null); await reload(); }
+    else { setNotice(null); setOkNotice(null); await reload(); }
+  };
+
+  const finishReset = async () => {
+    setIsResetOpen(false);
+    setNotice(null);
+    setOkNotice('已重設活動，活動回到「籌備中」。要開始報到時，按「開放報到」。');
+    await reload();
   };
 
   return (
@@ -80,6 +90,10 @@ export default function EventPage() {
             {event.status === 'closed' && (
               <button onClick={() => void setStatus('open')}
                 className="rounded border border-stone-300 px-3 py-1.5 hover:bg-stone-100">重新開放</button>
+            )}
+            {can('events.reset') && event.status !== 'draft' && !isResetOpen && (
+              <button onClick={() => { setOkNotice(null); setIsResetOpen(true); }}
+                className="rounded border border-red-300 px-3 py-1.5 text-red-700 hover:bg-red-50">↺ 重設活動</button>
             )}
           </span>
         )}
@@ -120,6 +134,12 @@ export default function EventPage() {
         </span>
       </nav>
 
+      {isResetOpen && (
+        <EventResetPanel event={event} onCancel={() => setIsResetOpen(false)} onDone={() => void finishReset()} />
+      )}
+      {okNotice && (
+        <p role="status" className="rounded bg-green-50 border border-green-200 text-green-800 text-sm px-3 py-2">{okNotice}</p>
+      )}
       {notice && (
         <p className="rounded bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2">{notice}</p>
       )}

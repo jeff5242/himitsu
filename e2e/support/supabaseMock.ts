@@ -66,6 +66,10 @@ export interface MockState {
   /** 團隊帳號；省略＝只有自己（秘書長）。orgUsersDeny＝PATCH 被 RLS 擋（回空陣列） */
   orgUsers?: { user_id: string; role: string; email: string; status: string; created_at?: string }[];
   orgUsersDeny?: boolean;
+  /** 我的權限；省略＝秘書長常用的一組（不含 events.reset） */
+  perms?: string[];
+  /** L37 reset_event 預覽筆數 */
+  resetCounts?: Record<string, unknown>;
 }
 
 /** PostgREST 查詢參數 `col=eq.value` 取值 */
@@ -111,7 +115,8 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
       return one(userId ? rows.filter((r) => r.user_id === userId) : rows);
     }
     if (path === '/rest/v1/role_permissions') {
-      return json(['events.write', 'checkin.write', 'persons.write', 'org_settings.write', 'org_users.manage'].map((perm) => ({ perm })));
+      const perms = state.perms ?? ['events.write', 'checkin.write', 'persons.write', 'org_settings.write', 'org_users.manage'];
+      return json(perms.map((perm) => ({ perm })));
     }
     if (path === '/rest/v1/events') return one([state.event ?? EVENT]);
     if (path === '/rest/v1/event_attendees') {
@@ -192,6 +197,15 @@ export async function mockSupabase(page: Page, state: MockState): Promise<void> 
     if (path === '/rest/v1/rpc/claim_my_invitations') return json(state.rpcResults?.claim_my_invitations ?? { ok: true, joined: [] });
     if (path === '/rest/v1/rpc/invite_user') return json(state.rpcResults?.invite_user ?? { ok: true, token: 'tok-new' });
     if (path === '/rest/v1/invitations') return json(method === 'GET' ? [] : null);
+    if (path === '/rest/v1/rpc/reset_event') {
+      const req = body();
+      const counts = state.resetCounts ?? { status: 'open', checkins: 0, pickups: 0, called: 0, greetings: 0, walkins: 0 };
+      if (req.p_dry_run !== false) return json({ ok: true, dry_run: true, counts });
+      const ev = state.event ?? EVENT;
+      if (String(req.p_confirm_name ?? '').trim() !== ev.name) return json({ ok: false, error: 'confirm_mismatch' });
+      state.event = { ...ev, status: 'draft' };
+      return json({ ok: true, dry_run: false, counts });
+    }
     if (path === '/rest/v1/rpc/undo_checkin') return json({ ok: true });
     if (path === '/rest/v1/rpc/add_walkin') return json({ ok: true });
     if (path === '/rest/v1/rpc/get_setting') {
