@@ -31,6 +31,10 @@ describe('parseCsv', () => {
     expect(parseCsv('姓名\t單位\r\n王小明\t米屋,智農\r\n')).toEqual([['姓名', '單位'], ['王小明', '米屋,智農']]);
   });
 
+  test('unwraps rows that Excel saved as one quoted cell holding tab-separated text', () => {
+    expect(parseCsv('"姓名\t單位"\r\n"王小明\t米屋"\r\n"\t"\r\n')).toEqual([['姓名', '單位'], ['王小明', '米屋'], ['', '']]);
+  });
+
   test('keeps commas, quotes and newlines inside quoted fields', () => {
     expect(parseCsv('"台南,後壁","他說""好""","第一行\n第二行"')).toEqual([
       ['台南,後壁', '他說"好"', '第一行\n第二行'],

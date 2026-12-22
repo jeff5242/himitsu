@@ -162,7 +162,13 @@ export function parseCsv(text: string): string[][] {
     } else { field += ch; }
   }
   if (field !== '' || row.length > 0) rows.push([...row, field]);
-  return rows;
+  return unwrapQuotedTabRows(rows);
+}
+
+/** Excel 把 Tab 分隔的文字貼在 A 欄再存 CSV：每列只有一格、整列用引號包住；拆回多欄 */
+function unwrapQuotedTabRows(rows: string[][]): string[][] {
+  const isWrapped = rows.length > 0 && rows.every((r) => r.length === 1) && rows[0][0].includes('\t');
+  return isWrapped ? rows.map((r) => r[0].split('\t')) : rows;
 }
 
 const guestKey = (name: string, org: string | null): string => `${name}\u0000${org ?? ''}`;
