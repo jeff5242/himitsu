@@ -1,6 +1,9 @@
 // 來賓 CSV 匯入的純函式：解碼 → 解析 → 驗證 → 匯入規劃（先預覽再匯入）
-// 欄位：序號（有填＝覆寫該列）、姓名（必填）、單位、身分（例：貴賓／農民）、桌號、職稱、手機、葷素、攜伴人數、唱名、接駁、備註
+// 欄位：序號（有填＝覆寫該列）、姓名（必填）、單位、身分（例：貴賓／農民）、桌號、職稱、手機、葷素、攜伴人數、唱名、接駁、備註、名單狀態
 import { normalizeMobile } from './phone';
+
+/** 名單狀態：attend＝出席名單；out＝除名／不出席（不佔座位） */
+export type ListStatus = 'attend' | 'out';
 
 export interface GuestRow {
   /** CSV 原始列號（含標題列，從 1 起算），給使用者對照 Excel */
@@ -19,6 +22,8 @@ export interface GuestRow {
   rollCall: boolean;
   needsShuttle: boolean;
   note: string | null;
+  /** null＝檔案沒寫（新增列＝出席名單；覆寫列＝維持原狀） */
+  listStatus: ListStatus | null;
 }
 
 export interface GuestRowError {
@@ -38,8 +43,10 @@ export interface ExistingGuest {
   seqNo?: number;
   isRemoved?: boolean;
   isMember?: boolean;
+  /** 邀請回覆「不克出席」（沒除名，但列在「不出席」頁籤） */
+  isDeclined?: boolean;
   /** 覆寫比對用：目前的欄位值 */
-  current?: Omit<GuestRow, 'line' | 'seqNo'>;
+  current?: Omit<GuestRow, 'line' | 'seqNo' | 'listStatus'>;
 }
 
 export interface GuestUpdate {
@@ -86,7 +93,7 @@ const MAX_DIET_LENGTH = 10;
 const MAX_NOTE_LENGTH = 500;
 
 type Field = 'seqNo' | 'name' | 'org' | 'tag' | 'tableNo' | 'title' | 'mobile' | 'diet' | 'companions' | 'rollCall'
-  | 'needsShuttle' | 'note';
+  | 'needsShuttle' | 'note' | 'listStatus';
 
 const HEADER_ALIASES: Record<Field, string[]> = {
   seqNo: ['序號', '編號', 'seq', 'seq_no', '#'],
@@ -101,7 +108,11 @@ const HEADER_ALIASES: Record<Field, string[]> = {
   rollCall: ['唱名', '唱名資格', 'roll_call'],
   needsShuttle: ['接駁', '需接駁', '需要接駁', '交通接駁', 'shuttle'],
   note: ['備註', '說明', 'note'],
+  listStatus: ['名單狀態', '出席狀態', 'status'],
 };
+
+const ATTEND_VALUES = new Set(['出席名單', '出席']);
+const OUT_VALUES = new Set(['除名', '已除名', '不出席', '不克出席']);
 
 const YES_VALUES = new Set(['是', 'y', 'yes', 'v', '✓', '✔', '1', 'o', 'true', '要']);
 const NO_VALUES = new Set(['', '否', 'n', 'no', '0', 'x', 'false', '不要']);
@@ -119,8 +130,16 @@ export function decodeCsvBytes(bytes: Uint8Array): string {
   return text.startsWith('﻿') ? text.slice(1) : text;
 }
 
-/** RFC 4180：引號內可含逗號、換行，"" 代表一個引號 */
+/** 第一列的 Tab 比逗號多＝Excel「文字檔（Tab 字元分隔）」 */
+function detectDelimiter(text: string): ',' | '\t' {
+  const firstLine = text.split(/\r|\n/, 1)[0];
+  const count = (ch: string) => firstLine.split(ch).length - 1;
+  return count('\t') > count(',') ? '\t' : ',';
+}
+
+/** RFC 4180：引號內可含分隔字元、換行，"" 代表一個引號；分隔字元自動判斷（逗號或 Tab） */
 export function parseCsv(text: string): string[][] {
+  const delimiter = detectDelimiter(text);
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -135,7 +154,7 @@ export function parseCsv(text: string): string[][] {
       continue;
     }
     if (ch === '"') { inQuotes = true; }
-    else if (ch === ',') { row.push(field); field = ''; }
+    else if (ch === delimiter) { row.push(field); field = ''; }
     else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i += 1;
       rows.push([...row, field]);
@@ -185,6 +204,13 @@ function parseRollCall(raw: string): boolean | 'invalid' {
   return 'invalid';
 }
 
+function parseListStatus(raw: string): ListStatus | null | 'invalid' {
+  if (raw === '') return null;
+  if (ATTEND_VALUES.has(raw)) return 'attend';
+  if (OUT_VALUES.has(raw)) return 'out';
+  return 'invalid';
+}
+
 function validateRow(cells: string[], mapping: Partial<Record<Field, number>>, line: number):
   GuestRow | GuestRowError {
   const cell = (field: Field): string =>
@@ -201,6 +227,7 @@ function validateRow(cells: string[], mapping: Partial<Record<Field, number>>, l
   const rawShuttle = cell('needsShuttle');
   const rawSeq = cell('seqNo').replace(/^#/, '');
   const note = cell('note');
+  const rawStatus = cell('listStatus');
 
   if (name === '') return { line, message: '姓名空白' };
   if (name.length > MAX_NAME_LENGTH) return { line, message: `姓名超過 ${MAX_NAME_LENGTH} 字` };
@@ -220,10 +247,12 @@ function validateRow(cells: string[], mapping: Partial<Record<Field, number>>, l
   if (mobile === 'invalid') return { line, message: `手機「${rawMobile}」格式不正確` };
   if (note.length > MAX_NOTE_LENGTH) return { line, message: `備註超過 ${MAX_NOTE_LENGTH} 字` };
   if (rawSeq !== '' && !/^[1-9]\d{0,5}$/.test(rawSeq)) return { line, message: `序號「${rawSeq}」必須是正整數，新增的人請留空` };
+  const listStatus = parseListStatus(rawStatus);
+  if (listStatus === 'invalid') return { line, message: `名單狀態「${rawStatus}」請填「出席名單」「除名」或「不出席」，或留白` };
 
   return {
     line, seqNo: rawSeq === '' ? null : Number(rawSeq), name, org: org || null, tag: tag || null, tableNo,
-    title: title || null, mobile, diet: diet || null, companions, rollCall, needsShuttle, note: note || null,
+    title: title || null, mobile, diet: diet || null, companions, rollCall, needsShuttle, note: note || null, listStatus,
   };
 }
 
@@ -262,7 +291,7 @@ export function parseGuestCsv(text: string): GuestParseResult {
   return { rows, errors };
 }
 
-const FIELD_LABELS: [keyof Omit<GuestRow, 'line' | 'seqNo'>, string][] = [
+const FIELD_LABELS: [keyof Omit<GuestRow, 'line' | 'seqNo' | 'listStatus'>, string][] = [
   ['name', '姓名'], ['org', '單位'], ['tag', '身分'], ['title', '職稱'], ['mobile', '手機'], ['diet', '葷素'],
   ['companions', '攜伴'], ['rollCall', '唱名'], ['needsShuttle', '接駁'], ['tableNo', '桌號'], ['note', '備註'],
 ];
@@ -273,12 +302,27 @@ const showValue = (value: unknown): string => {
   return String(value);
 };
 
-function diffRow(row: GuestRow, current: Omit<GuestRow, 'line' | 'seqNo'>): string[] {
-  return FIELD_LABELS.flatMap(([field, label]) => {
+const STATUS_LABEL: Record<ListStatus, string> = { attend: '出席名單', out: '不出席' };
+
+const statusOf = (guest: ExistingGuest): ListStatus => (guest.isRemoved || guest.isDeclined ? 'out' : 'attend');
+
+/** 覆寫後是否除名：out 對已在「不出席」的人不動；attend＝恢復；沒寫＝維持 */
+function isRemovedAfter(row: GuestRow, target: ExistingGuest): boolean {
+  if (row.listStatus === 'attend') return false;
+  if (row.listStatus === 'out') return statusOf(target) === 'out' ? !!target.isRemoved : true;
+  return !!target.isRemoved;
+}
+
+function diffRow(row: GuestRow, target: ExistingGuest, current: Omit<GuestRow, 'line' | 'seqNo' | 'listStatus'>): string[] {
+  const changes = FIELD_LABELS.flatMap(([field, label]) => {
     const before = current[field] ?? null;
     const after = row[field] ?? null;
     return before === after ? [] : [`${label} ${showValue(before)}→${showValue(after)}`];
   });
+  const before = statusOf(target);
+  return row.listStatus !== null && row.listStatus !== before
+    ? [...changes, `名單狀態 ${STATUS_LABEL[before]}→${STATUS_LABEL[row.listStatus]}`]
+    : changes;
 }
 
 const seatsOfRow = (r: { companions: number }): number => 1 + r.companions;
@@ -307,19 +351,17 @@ export function planGuestImport(
     if (r.seqNo === null) {
       if (existingKeys.has(guestKey(r.name, r.org))) { plan.skipped.push(r); continue; }
       plan.toInsert.push(r);
-      addSeats(r.tableNo, seatsOfRow(r));
+      if (r.listStatus !== 'out') addSeats(r.tableNo, seatsOfRow(r));
       continue;
     }
     const target = bySeq.get(r.seqNo);
     if (!target) { plan.seqErrors.push({ line: r.line, message: `序號 ${r.seqNo} 不在本活動名單上（要新增請把序號留空）` }); continue; }
     if (target.isMember) { plan.memberRows.push(r); continue; }
-    const changes = target.current ? diffRow(r, target.current) : ['（整列覆寫）'];
+    const changes = target.current ? diffRow(r, target, target.current) : ['（整列覆寫）'];
     if (changes.length === 0) { plan.unchanged.push(r); continue; }
     plan.toUpdate.push({ row: r, changes });
-    if (!target.isRemoved && target.current) {
-      addSeats(target.current.tableNo, -seatsOfRow(target.current));
-      addSeats(r.tableNo, seatsOfRow(r));
-    }
+    if (!target.isRemoved && target.current) addSeats(target.current.tableNo, -seatsOfRow(target.current));
+    if (target.current && !isRemovedAfter(r, target)) addSeats(r.tableNo, seatsOfRow(r));
   }
 
   const tableByNo = new Map(tables.map((t) => [t.tableNo, t]));

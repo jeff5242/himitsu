@@ -2,7 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { decodeCsvBytes, parseCsv, parseGuestCsv, planGuestImport } from './guestCsv';
 import type { GuestRow } from './guestCsv';
 
-const EXTRA = { title: null, mobile: null, diet: null, companions: 0, rollCall: false, needsShuttle: false, note: null };
+const EXTRA = {
+  title: null, mobile: null, diet: null, companions: 0, rollCall: false, needsShuttle: false, note: null, listStatus: null,
+};
 const row = (name: string, overrides: Partial<GuestRow> = {}): GuestRow => ({
   line: 2, seqNo: null, name, org: null, tag: null, tableNo: null, ...EXTRA, ...overrides,
 });
@@ -23,6 +25,10 @@ describe('decodeCsvBytes', () => {
 describe('parseCsv', () => {
   test('splits CRLF lines and commas', () => {
     expect(parseCsv('a,b\r\nc,d\r\n')).toEqual([['a', 'b'], ['c', 'd']]);
+  });
+
+  test('reads tab-separated files (Excel「文字檔（Tab 字元分隔）」saved as .csv)', () => {
+    expect(parseCsv('姓名\t單位\r\n王小明\t米屋,智農\r\n')).toEqual([['姓名', '單位'], ['王小明', '米屋,智農']]);
   });
 
   test('keeps commas, quotes and newlines inside quoted fields', () => {
@@ -201,5 +207,72 @@ describe('序號覆寫、接駁、備註', () => {
     );
     expect(plan.overflows).toEqual([]);
     expect(plan.toUpdate).toHaveLength(2);
+  });
+});
+
+describe('名單狀態（L38）', () => {
+  const current = { name: '王董', org: null, tag: null, title: null, mobile: null, diet: null,
+    companions: 1, rollCall: false, needsShuttle: false, tableNo: 1, note: null };
+
+  test('reads 名單狀態 values from the export and from staff spreadsheets; blank means no status', () => {
+    const { rows, errors } = parseGuestCsv('姓名,名單狀態\n甲,出席名單\n乙,除名\n丙,已除名\n丁,不出席\n戊,\n己,出席\n');
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => r.listStatus)).toEqual(['attend', 'out', 'out', 'out', null, 'attend']);
+  });
+
+  test('rejects unknown 名單狀態 with the row number', () => {
+    const { errors } = parseGuestCsv('姓名,名單狀態\n甲,請假\n');
+    expect(errors).toEqual([{ line: 2, message: '名單狀態「請假」請填「出席名單」「除名」或「不出席」，或留白' }]);
+  });
+
+  test('parses the tab-separated sample from 米屋 with 名單狀態', () => {
+    const text = '序號\t姓名\t任職單位\t身分\t聯絡手機\t接駁\t名單狀態\r\n'
+      + '\t陳靜婷\tHOLA\t貴賓\t928273575\t否\t除名\r\n\t粘緯豐\t尚禾\t貴賓\t935819209\t否\t出席名單\r\n\t\t\t\t\t\t\r\n';
+    const { rows, errors } = parseGuestCsv(text);
+    expect(errors).toEqual([]);
+    expect(rows.map((r) => [r.name, r.mobile, r.listStatus])).toEqual([
+      ['陳靜婷', '0928273575', 'out'], ['粘緯豐', '0935819209', 'attend'],
+    ]);
+  });
+
+  test('new rows marked 除名 are inserted but take no seats', () => {
+    const plan = planGuestImport(
+      [row('甲', { tableNo: 1, listStatus: 'out' }), row('乙', { line: 3, tableNo: 1, listStatus: 'attend' })],
+      [], [{ tableNo: 1, capacity: 1, seated: 0 }], 10,
+    );
+    expect(plan.toInsert.map((r) => r.name)).toEqual(['甲', '乙']);
+    expect(plan.overflows).toEqual([]);
+  });
+
+  test('overwrite rows show the status change and free or take seats', () => {
+    const plan = planGuestImport(
+      [row('王董', { seqNo: 1, companions: 1, tableNo: 1, listStatus: 'out' }),
+       row('李總', { seqNo: 2, line: 3, companions: 1, tableNo: 1, listStatus: 'attend' })],
+      [{ name: '王董', org: null, seqNo: 1, current },
+       { name: '李總', org: null, seqNo: 2, isRemoved: true, current: { ...current, name: '李總' } }],
+      [{ tableNo: 1, capacity: 2, seated: 2 }], 10,
+    );
+    expect(plan.toUpdate.map((u) => u.changes)).toEqual([['名單狀態 出席名單→不出席'], ['名單狀態 不出席→出席名單']]);
+    expect(plan.overflows).toEqual([]);
+  });
+
+  test('round trip: 不出席 on a guest who declined, and blank status, change nothing', () => {
+    const plan = planGuestImport(
+      [row('王董', { seqNo: 1, companions: 1, tableNo: 1, listStatus: 'out' }),
+       row('李總', { seqNo: 2, line: 3, companions: 1, tableNo: 1, listStatus: null })],
+      [{ name: '王董', org: null, seqNo: 1, isDeclined: true, current },
+       { name: '李總', org: null, seqNo: 2, isRemoved: true, current: { ...current, name: '李總' } }],
+      [{ tableNo: 1, capacity: 2, seated: 2 }], 10,
+    );
+    expect(plan.unchanged.map((r) => r.name)).toEqual(['王董', '李總']);
+  });
+
+  test('restoring a removed guest onto a full table is flagged', () => {
+    const plan = planGuestImport(
+      [row('李總', { seqNo: 2, companions: 1, tableNo: 1, listStatus: 'attend' })],
+      [{ name: '李總', org: null, seqNo: 2, isRemoved: true, current: { ...current, name: '李總' } }],
+      [{ tableNo: 1, capacity: 2, seated: 2 }], 10,
+    );
+    expect(plan.overflows).toEqual([{ tableNo: 1, capacity: 2, total: 4 }]);
   });
 });

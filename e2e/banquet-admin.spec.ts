@@ -171,3 +171,22 @@ test('CSV 序號不在名單上：顯示錯誤、不能匯入', async ({ page })
   await expect(page.getByText(/第 2 列：序號 99 不在本活動名單上/)).toBeVisible();
   await expect(page.getByRole('button', { name: /確認匯入/ })).toBeDisabled();
 });
+
+test('L38 Tab 分隔＋名單狀態：預覽標出不出席，送出帶 list_status', async ({ page }) => {
+  const state = base();
+  state.attendees = [{ ...guest('王董', '米屋智農', '貴賓', 1), seq_no: 1 } as never];
+  await mockSupabase(page, state);
+  await loginAs(page);
+  await page.goto('/o/miwu/events/ev-1');
+  const tsv = '序號\t姓名\t任職單位\t聯絡手機\t名單狀態\r\n1\t王董\t米屋智農\t\t除名\r\n\t陳靜婷\tHOLA\t928273575\t除名\r\n\t\t\t\t\r\n';
+  await page.getByLabel('選擇 CSV 檔').setInputFiles({ name: '範例.csv', mimeType: 'text/csv', buffer: Buffer.from(tsv, 'utf-8') });
+  await expect(page.getByText('新增 1 人（其中 1 人直接放進不出席）')).toBeVisible();
+  await expect(page.getByText(/#1 王董：.*名單狀態 出席名單→不出席/)).toBeVisible();
+  await page.getByRole('button', { name: '確認匯入（新增 1、覆寫 1）' }).click();
+  expect(state.rpcBodies?.['/rest/v1/rpc/import_guests']?.[0]).toMatchObject({
+    p_rows: [
+      { line: 2, seq_no: 1, name: '王董', list_status: 'out' },
+      { line: 3, seq_no: null, name: '陳靜婷', mobile: '0928273575', list_status: 'out' },
+    ],
+  });
+});

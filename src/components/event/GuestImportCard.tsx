@@ -20,7 +20,9 @@ interface Preview {
 }
 
 const FALLBACK_TABLE_CAPACITY = 10;
-const TEMPLATE_CSV = '\uFEFF序號,姓名,任職單位,職稱,聯絡手機,葷素,攜伴人數,身分,唱名,接駁,桌號,備註\n,王小明,米屋智農,董事長,0912345678,素,1,貴賓,是,,1,\n,陳大華,二林鎮,,,葷,0,農民,,是,5,高鐵站接\n,林阿土,芳苑鄉,,,葷,2,農民,,,,\n';
+const TEMPLATE_CSV = '\uFEFF序號,姓名,任職單位,職稱,聯絡手機,葷素,攜伴人數,身分,唱名,接駁,桌號,備註,名單狀態\n'
+  + ',王小明,米屋智農,董事長,0912345678,素,1,貴賓,是,,1,,出席名單\n,陳大華,二林鎮,,,葷,0,農民,,是,5,高鐵站接,出席名單\n'
+  + ',林阿土,芳苑鄉,,,葷,2,農民,,,,,除名\n';
 
 const RPC_ERRORS: Record<string, string> = {
   forbidden: '沒有名單編輯權限（需負責人／秘書長／秘書）',
@@ -59,6 +61,7 @@ async function loadTableOccupancy(org: Organization, event: OrgEvent, attendees:
 function toExistingGuest(a: Attendee): ExistingGuest {
   return {
     name: a.guest_name ?? '', org: a.guest_org, seqNo: a.seq_no, isRemoved: !!a.removed_at, isMember: a.category === 'member',
+    isDeclined: a.rsvp_status === 'declined',
     current: {
       name: a.guest_name ?? '', org: a.guest_org, tag: a.guest_tag, tableNo: a.table_no, title: a.guest_title ?? null,
       mobile: a.guest_mobile ?? null, diet: a.diet ?? null, companions: a.companions ?? 0, rollCall: !!a.roll_call,
@@ -101,7 +104,7 @@ export default function GuestImportCard({ org, event, attendees, onDone }: Guest
         .map((r) => ({
           line: r.line, seq_no: r.seqNo, name: r.name, org: r.org, tag: r.tag, table_no: r.tableNo,
           title: r.title, mobile: r.mobile, diet: r.diet, companions: r.companions, roll_call: r.rollCall,
-          needs_shuttle: r.needsShuttle, note: r.note,
+          needs_shuttle: r.needsShuttle, note: r.note, list_status: r.listStatus,
         }));
       const { data, error } = await supabase.rpc('import_guests', { p_event: event.id, p_rows: rows });
       const result = data as { ok: boolean; error?: string; detail?: string;
@@ -123,18 +126,19 @@ export default function GuestImportCard({ org, event, attendees, onDone }: Guest
   const writeCount = plan ? plan.toInsert.length + plan.toUpdate.length : 0;
   const isBlocked = !plan || preview.errors.length > 0 || plan.seqErrors.length > 0 || plan.overflows.length > 0 || writeCount === 0;
   const allErrors = preview && plan ? [...preview.errors, ...plan.seqErrors].sort((x, y) => x.line - y.line) : [];
+  const outCount = plan ? plan.toInsert.filter((r) => r.listStatus === 'out').length : 0;
 
   return (
     <section className="bg-white rounded-xl shadow p-4 space-y-2 text-sm sm:col-span-2">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-bold">CSV 匯入來賓</h3>
-        <span className="text-xs text-stone-500">欄位：序號、姓名（必填）、任職單位、職稱、聯絡手機、葷素、攜伴人數、身分、唱名（是／留白）、接駁（是／留白）、桌號、備註</span>
+        <span className="text-xs text-stone-500">欄位：序號、姓名（必填）、任職單位、職稱、聯絡手機、葷素、攜伴人數、身分、唱名（是／留白）、接駁（是／留白）、桌號、備註、名單狀態（出席名單／除名／不出席）</span>
         <button type="button" onClick={downloadTemplate} className="ml-auto text-xs text-amber-700 underline">
           下載範本
         </button>
       </div>
       <p className="text-xs text-stone-500">
-        Excel 用「另存新檔」存成 CSV 即可。<b>序號留空＝新增</b>（同姓名＋同單位已在名單會略過）；<b>有填序號＝完全覆寫名單上那一列</b>，空白欄位會清空，報到與邀請回覆不受影響。建議先按「匯出名單」，在 Excel 改完再匯回。桌號不存在會自動建桌；每位佔「本人＋攜伴」個座位。
+        Excel 用「另存新檔」存成 CSV（逗號分隔）或文字檔（Tab 字元分隔）都可以。<b>序號留空＝新增</b>（同姓名＋同單位已在名單會略過）；<b>有填序號＝完全覆寫名單上那一列</b>，空白欄位會清空，報到與邀請回覆不受影響。建議先按「匯出名單」，在 Excel 改完再匯回。桌號不存在會自動建桌；每位佔「本人＋攜伴」個座位。<b>名單狀態</b>填「除名」或「不出席」的人會放進「不出席」頁籤、不佔座位；填「出席名單」會把除名的人恢復；留白＝新增的人在出席名單、覆寫的人維持原狀。
       </p>
       <input type="file" accept=".csv,text/csv" disabled={isBusy} onChange={(e) => void handleFile(e)}
         aria-label="選擇 CSV 檔" className="block text-sm" />
@@ -143,7 +147,7 @@ export default function GuestImportCard({ org, event, attendees, onDone }: Guest
         <div className="space-y-2 rounded border border-stone-200 p-3">
           <p className="font-bold">{preview.fileName}</p>
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
-            <li className="text-green-700">新增 {plan.toInsert.length} 人</li>
+            <li className="text-green-700">新增 {plan.toInsert.length} 人{outCount > 0 ? `（其中 ${outCount} 人直接放進不出席）` : ''}</li>
             {plan.toUpdate.length > 0 && <li className="text-sky-700 font-bold">覆寫 {plan.toUpdate.length} 人</li>}
             {plan.unchanged.length > 0 && <li className="text-stone-500">內容相同、不變 {plan.unchanged.length} 人</li>}
             {plan.memberRows.length > 0 && <li className="text-stone-500">會員列不能覆寫、略過 {plan.memberRows.length} 筆</li>}
@@ -174,7 +178,7 @@ export default function GuestImportCard({ org, event, attendees, onDone }: Guest
             <div className="max-h-56 overflow-auto">
               <table className="w-full text-xs">
                 <thead className="text-left text-stone-500">
-                  <tr><th className="py-1 pr-2">列</th><th className="pr-2">姓名</th><th className="pr-2">單位</th><th className="pr-2">職稱</th><th className="pr-2">身分</th><th className="pr-2">葷素</th><th className="pr-2">攜伴</th><th className="pr-2">唱名</th><th>桌號</th></tr>
+                  <tr><th className="py-1 pr-2">列</th><th className="pr-2">姓名</th><th className="pr-2">單位</th><th className="pr-2">職稱</th><th className="pr-2">身分</th><th className="pr-2">葷素</th><th className="pr-2">攜伴</th><th className="pr-2">唱名</th><th className="pr-2">桌號</th><th>名單</th></tr>
                 </thead>
                 <tbody>
                   {plan.toInsert.map((r) => (
@@ -187,7 +191,8 @@ export default function GuestImportCard({ org, event, attendees, onDone }: Guest
                       <td className="pr-2">{r.diet ?? ''}</td>
                       <td className="pr-2 tabular-nums">{r.companions > 0 ? `+${r.companions}` : ''}</td>
                       <td className="pr-2">{r.rollCall ? '★' : ''}</td>
-                      <td>{r.tableNo ?? ''}</td>
+                      <td className="pr-2">{r.tableNo ?? ''}</td>
+                      <td className={r.listStatus === 'out' ? 'text-red-600' : ''}>{r.listStatus === 'out' ? '不出席' : ''}</td>
                     </tr>
                   ))}
                 </tbody>
