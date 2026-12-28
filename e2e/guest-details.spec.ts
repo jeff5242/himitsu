@@ -76,7 +76,7 @@ test('貴賓報到畫面（給貴賓看）不顯示唱名', async ({ page }) => 
   await mockSupabase(page, state);
   await loginAs(page);
   await page.goto('/o/miwu/events/ev-1/vip');
-  await expect(page.locator('article', { hasText: '王董' })).toContainText('董事長・米屋智農');
+  await expect(page.locator('article', { hasText: '王董' })).toContainText(/單位\s*米屋智農\s*職稱\s*董事長/);
   await expect(page.getByText('★ 唱名')).toHaveCount(0);
 });
 

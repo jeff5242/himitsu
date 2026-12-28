@@ -10,7 +10,7 @@ test.describe('貴賓報到（假資料）', () => {
   test('篩選、報到、歡迎卡桌號、祝福＋簽名、祝福牆', async ({ page }) => {
     const state: MockState = {
       attendees: [
-        guest('王小明', '米屋智農', '貴賓', 1),
+        { ...guest('王小明', '米屋智農', '貴賓', 1), guest_title: '董事長' } as never,
         guest('李美華', '米屋智農', '貴賓', 1, true),
         guest('陳大華', '後壁鄉', '農民', 5),
         guest('陳阿土', '後壁鄉', '農民', 5),
@@ -35,8 +35,14 @@ test.describe('貴賓報到（假資料）', () => {
     await expect(page.locator('article')).toHaveCount(5);
     await page.screenshot({ path: 'test-results/vip-list.png', fullPage: true });
 
-    // 報到 → 歡迎卡顯示桌號與桌名
+    // 卡片清楚顯示身分、單位、職稱；沒填職稱顯示「—」
     const card = page.locator('article', { hasText: '王小明' });
+    await expect(card.getByText('貴賓', { exact: true })).toBeVisible();
+    await expect(card.locator('dd').first()).toHaveText('米屋智農');
+    await expect(card.locator('dd').nth(1)).toHaveText('董事長');
+    await expect(page.locator('article', { hasText: '林小美' }).locator('dd').nth(1)).toHaveText('—');
+
+    // 報到 → 歡迎卡顯示桌號與桌名
     await card.getByRole('button', { name: '貴賓報到' }).click();
     const welcome = page.getByRole('dialog', { name: '歡迎蒞臨' });
     await expect(welcome.getByText('第 1 桌')).toBeVisible();

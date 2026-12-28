@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useOrg } from '../hooks/useOrg';
 import { useCheckinQueue } from '../hooks/useCheckinQueue';
 import { buildVipIndex, filterVip, parseGreetingPhrases } from '../lib/vip';
+import { attendeeOrgName, attendeeTitle } from '../lib/attendee';
 import { PRACTICE_TABLE_LABELS, practiceRoster, withPracticeCheckins } from '../lib/practice';
 import type { VipEntry, VipFilter } from '../lib/vip';
 import FacetRow from '../components/vip/FacetRow';
@@ -202,13 +203,16 @@ function VipCard({ entry, isQueued, canCheckin, onCheckIn, onReopen }: VipCardPr
     <article className={`rounded-2xl border-2 bg-white p-4 flex flex-col gap-2 ${done ? 'border-green-600' : 'border-stone-200'}`}>
       <div className="flex items-start gap-2">
         <p className="text-2xl font-black text-stone-900">{entry.name}</p>
-        <span className="ml-auto shrink-0 rounded-full bg-amber-50 border border-amber-300 px-2.5 py-0.5 text-sm text-amber-800">
+        <span className="ml-auto shrink-0 rounded-full bg-amber-100 border border-amber-400 px-3 py-0.5 text-base font-bold text-amber-900">
           {entry.tag}
         </span>
       </div>
-      <p className="text-stone-500 min-h-6">
-        {[attendee.guest_title ?? attendee.identities?.title, entry.org].filter(Boolean).join('・')}
-      </p>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-lg leading-snug">
+        <dt className="text-sm text-stone-400 pt-0.5">單位</dt>
+        <dd className="font-bold text-stone-800">{attendeeOrgName(attendee) || '—'}</dd>
+        <dt className="text-sm text-stone-400 pt-0.5">職稱</dt>
+        <dd className="text-stone-800">{attendeeTitle(attendee) || '—'}</dd>
+      </dl>
       <p className="text-lg">
         🍽️ {attendee.table_no !== null ? `第 ${attendee.table_no} 桌` : '未排桌'}
         {(attendee.companions ?? 0) > 0 && <span className="ml-2 text-base text-sky-700">攜伴 {attendee.companions}</span>}

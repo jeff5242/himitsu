@@ -21,7 +21,7 @@ export function attendeeTitle(attendee: Attendee): string {
 }
 
 /** 單位名稱（不含職稱）：名單上填的優先，其次所屬法人；沒有回空字串 */
-function attendeeOrgName(attendee: Attendee): string {
+export function attendeeOrgName(attendee: Attendee): string {
   return attendee.guest_org?.trim() || attendee.identities?.legal_entities?.name || '';
 }
 
