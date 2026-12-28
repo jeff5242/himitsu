@@ -14,11 +14,12 @@ interface UnassignedTagFilterProps {
 /** 一次最多列幾位，人多時請改用安排入座的關鍵字 */
 const MAX_LISTED = 100;
 
-/** 桌次頁上方的身分篩選：點一個身分，只列出這類未排桌的人，圓桌卡的「安排入座」也只找這類人 */
+/** 桌次頁上方的身分篩選：點一個身分，只列出這類未排桌的人，圓桌卡的「安排入座」也只找這類人。
+ * 只有一種身分時也顯示（附說明），免得使用者以為功能壞掉 */
 export default function UnassignedTagFilter({ unassigned, selected, onSelect }: UnassignedTagFilterProps) {
   const counts = useMemo(() => tagCounts(unassigned), [unassigned]);
   const listed = useMemo(() => filterByTag(unassigned, selected), [unassigned, selected]);
-  if (counts.length <= 1 && selected === undefined) return null;
+  const hasOneTag = counts.length <= 1;
 
   const pill = (isActive: boolean) =>
     `shrink-0 rounded-full border px-3 py-1 text-sm whitespace-nowrap ${isActive
@@ -39,6 +40,13 @@ export default function UnassignedTagFilter({ unassigned, selected, onSelect }: 
           </button>
         ))}
       </div>
+      {hasOneTag && selected === undefined && (
+        <p className="text-xs text-stone-500">
+          {unassigned.length === 0
+            ? '全部的人都排好桌了。'
+            : '目前未排桌的人只有一種身分。在 Excel 的「身分」欄填單位屬性（例如農政機構）再匯入，就可以依身分篩選。'}
+        </p>
+      )}
       {selected !== undefined && (
         <div className="text-sm">
           <p className="text-stone-500">

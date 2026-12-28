@@ -8,6 +8,7 @@ import TableFloorView from './TableFloorView';
 import SeatPicker from './SeatPicker';
 import UnassignedTagFilter from './UnassignedTagFilter';
 import { filterByTag, tagCounts } from '../../lib/seatPicker';
+import TagChip from './TagChip';
 import { useTablesPerRow } from '../../hooks/useTablesPerRow';
 import { tableGridStyle } from '../../lib/tableLayout';
 import type { Attendee, Organization, OrgEvent } from '../../lib/types';
@@ -72,11 +73,6 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
   // 回覆不克出席：保留桌次，只在名字後標示，座位由工作人員決定要不要釋出
   const nameWithCompanions = (a: Attendee): string =>
     `${(a.companions ?? 0) > 0 ? `${attendeeName(a)}＋${a.companions}` : attendeeName(a)}${a.rsvp_status === 'declined' ? '（不克出席）' : ''}`;
-  // 清單檢視：名字後面括號帶職稱・單位
-  const nameWithDetail = (a: Attendee): string => {
-    const detail = titleAndOrg(a);
-    return detail ? `${nameWithCompanions(a)}（${detail}）` : nameWithCompanions(a);
-  };
 
   const byTable = useMemo(() => {
     const map = new Map<number, Attendee[]>();
@@ -184,7 +180,15 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
                 </span>
                 {vegetarianSeats(seated) > 0 && <span className="text-xs text-green-700">素 {vegetarianSeats(seated)}</span>}
                 <span className="text-stone-600 flex-1 min-w-64">
-                  {seated.map(nameWithDetail).join('、') || '（空桌）'}
+                  {seated.length === 0 && '（空桌）'}
+                  {seated.map((attendee, index) => (
+                    <span key={attendee.id}>
+                      {index > 0 && '、'}
+                      {nameWithCompanions(attendee)}
+                      <TagChip attendee={attendee} />
+                      {titleAndOrg(attendee) && `（${titleAndOrg(attendee)}）`}
+                    </span>
+                  ))}
                 </span>
               </div>
             );
@@ -215,6 +219,7 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
                   <li key={attendee.id} className="flex items-start gap-2">
                     <span className="min-w-0">
                       <span>{nameWithCompanions(attendee)}</span>
+                      <TagChip attendee={attendee} />
                       {titleAndOrg(attendee) && (
                         <span className="block text-xs text-stone-500 leading-snug">{titleAndOrg(attendee)}</span>
                       )}

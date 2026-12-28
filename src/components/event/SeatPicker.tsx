@@ -3,7 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { attendeeName, titleAndOrg } from '../../lib/attendee';
 import { seatsOf } from '../../lib/seats';
 import { seatOptions } from '../../lib/seatPicker';
-import { vipTagOf } from '../../lib/vip';
+import TagChip from './TagChip';
 import type { Attendee } from '../../lib/types';
 
 interface SeatPickerProps {
@@ -66,7 +66,7 @@ export default function SeatPicker({ tableNo, candidates, freeSeats, onPick }: S
                   <span className="text-stone-400 tabular-nums">#{attendee.seq_no}</span>{' '}
                   <span className="font-medium">{attendeeName(attendee)}</span>
                   {companions > 0 && <span className="text-stone-500">＋{companions}</span>}
-                  <span className="ml-1.5 rounded-full border border-sky-200 bg-sky-50 px-1.5 text-xs text-sky-700">{vipTagOf(attendee)}</span>
+                  <TagChip attendee={attendee} />
                   {!canFit && <span className="ml-1 text-xs">（坐不下）</span>}
                   {detail && <span className="block text-xs text-stone-500 leading-snug">{detail}</span>}
                 </button>
