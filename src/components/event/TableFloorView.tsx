@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { attendeeName } from '../../lib/attendee';
+import { attendeeName, titleAndOrg } from '../../lib/attendee';
 import { seatsOf, seatsUsed } from '../../lib/seats';
 import { tableGridStyle } from '../../lib/tableLayout';
 import type { Attendee } from '../../lib/types';
@@ -18,6 +18,12 @@ interface TableFloorViewProps {
 }
 
 const SEAT_RADIUS_PERCENT = 44;
+
+/** 滑鼠停留提示：姓名（職稱・單位） */
+function nameWithDetail(attendee: Attendee): string {
+  const detail = titleAndOrg(attendee);
+  return detail ? `${attendeeName(attendee)}（${detail}）` : attendeeName(attendee);
+}
 
 /** 宴會廳平面圖：圓桌＋環狀座位點——綠＝已報到、實灰＝入座未報到、空心＝空位 */
 export default function TableFloorView({ tables, byTable, isDark, query, onSelect, perRow = 0 }: TableFloorViewProps) {
@@ -52,7 +58,7 @@ export default function TableFloorView({ tables, byTable, isDark, query, onSelec
             onClick={() => onSelect?.(table.table_no)}
             className="relative mx-auto block"
             style={{ width: 160, height: 160 }}
-            title={seated.map((a) => attendeeName(a)).join('、') || '（空桌）'}
+            title={seated.map(nameWithDetail).join('\n') || '（空桌）'}
           >
             <span
               className={`absolute inset-4 rounded-full border-4 flex flex-col items-center justify-center ${
@@ -81,7 +87,7 @@ export default function TableFloorView({ tables, byTable, isDark, query, onSelec
               return (
                 <span
                   key={index}
-                  title={seat.attendee ? attendeeName(seat.attendee) : '空位'}
+                  title={seat.attendee ? nameWithDetail(seat.attendee) : '空位'}
                   className={`absolute h-3.5 w-3.5 rounded-full border-2 -translate-x-1/2 -translate-y-1/2 ${
                     state === 'checked' ? 'bg-green-500 border-green-600'
                     : state === 'seated' ? (isDark ? 'bg-stone-500 border-stone-400' : 'bg-stone-400 border-stone-500')

@@ -15,11 +15,25 @@ export function attendeeAffiliation(attendee: Attendee): string | null {
   return null;
 }
 
-/** 唱名名單的唸法順序：單位 → 職稱 → 姓名（空白的略過）。職稱以名單上填的優先，其次會員身分的職稱 */
+/** 職稱：名單上填的優先，其次會員身分的職稱；沒有回空字串 */
+export function attendeeTitle(attendee: Attendee): string {
+  return attendee.guest_title?.trim() || attendee.identities?.title?.trim() || '';
+}
+
+/** 單位名稱（不含職稱）：名單上填的優先，其次所屬法人；沒有回空字串 */
+function attendeeOrgName(attendee: Attendee): string {
+  return attendee.guest_org?.trim() || attendee.identities?.legal_entities?.name || '';
+}
+
+/** 唱名名單的唸法順序：單位 → 職稱 → 姓名（空白的略過） */
 export function rollCallParts(attendee: Attendee): string[] {
-  const title = attendee.guest_title?.trim() || attendee.identities?.title?.trim() || '';
-  const org = attendee.guest_org?.trim() || attendee.identities?.legal_entities?.name || '';
-  return [org, title, attendeeName(attendee)].filter((part) => part.length > 0);
+  return [attendeeOrgName(attendee), attendeeTitle(attendee), attendeeName(attendee)]
+    .filter((part) => part.length > 0);
+}
+
+/** 桌次畫面名字旁的補充：「職稱・單位」（空白的略過，都沒有回空字串） */
+export function titleAndOrg(attendee: Attendee): string {
+  return [attendeeTitle(attendee), attendeeOrgName(attendee)].filter((part) => part.length > 0).join('・');
 }
 
 /** 名單編輯表單的姓名、單位欄預設值：會員列帶會員資料 */

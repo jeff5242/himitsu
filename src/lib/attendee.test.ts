@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, editableNameOrg, groupByPerson, rollCallParts } from './attendee';
+import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, editableNameOrg, groupByPerson, rollCallParts, titleAndOrg } from './attendee';
 import type { Attendee } from './types';
 
 function makeAttendee(overrides: Partial<Attendee>): Attendee {
@@ -116,6 +116,23 @@ describe('rollCallParts（唱名順序：單位 → 職稱 → 姓名）', () =>
     const identities = { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } };
     expect(rollCallParts(makeAttendee({ identity_id: 'i1', identities, guest_title: '理事長' })))
       .toEqual(['彰化農產', '理事長', '林代表']);
+  });
+});
+
+describe('titleAndOrg（桌次畫面：職稱・單位）', () => {
+  test('guest: title then org', () => {
+    expect(titleAndOrg(makeAttendee({ category: 'guest', guest_name: '粘緯豐', guest_org: '尚禾科技', guest_title: '總經理' })))
+      .toBe('總經理・尚禾科技');
+  });
+
+  test('skips empty parts and returns empty text when both are missing', () => {
+    expect(titleAndOrg(makeAttendee({ category: 'guest', guest_name: '甲', guest_org: '真慶行' }))).toBe('真慶行');
+    expect(titleAndOrg(makeAttendee({ category: 'guest', guest_name: '乙' }))).toBe('');
+  });
+
+  test('member representative uses identity title and legal entity name', () => {
+    const identities = { ...memberIdentity('p1', '林代表')!, title: '總經理', legal_entities: { name: '彰化農產' } };
+    expect(titleAndOrg(makeAttendee({ identity_id: 'i1', identities }))).toBe('總經理・彰化農產');
   });
 });
 

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { attendeeName } from '../../lib/attendee';
+import { attendeeName, titleAndOrg } from '../../lib/attendee';
 import { seatsOf, seatsUsed, vegetarianSeats } from '../../lib/seats';
 import TableFloorView from './TableFloorView';
+import SeatPicker from './SeatPicker';
 import { useTablesPerRow } from '../../hooks/useTablesPerRow';
 import { tableGridStyle } from '../../lib/tableLayout';
 import type { Attendee, Organization, OrgEvent } from '../../lib/types';
@@ -65,6 +66,11 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
   // 回覆不克出席：保留桌次，只在名字後標示，座位由工作人員決定要不要釋出
   const nameWithCompanions = (a: Attendee): string =>
     `${(a.companions ?? 0) > 0 ? `${attendeeName(a)}＋${a.companions}` : attendeeName(a)}${a.rsvp_status === 'declined' ? '（不克出席）' : ''}`;
+  // 清單檢視：名字後面括號帶職稱・單位
+  const nameWithDetail = (a: Attendee): string => {
+    const detail = titleAndOrg(a);
+    return detail ? `${nameWithCompanions(a)}（${detail}）` : nameWithCompanions(a);
+  };
 
   const byTable = useMemo(() => {
     const map = new Map<number, Attendee[]>();
@@ -147,7 +153,7 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
         <div className="bg-white rounded-xl shadow p-6">
           <TableFloorView tables={tables} byTable={byTable} perRow={perRow} onSelect={() => changeView('cards')} />
           <p className="text-xs text-stone-400 mt-4">
-            ● 綠＝已報到、灰＝已入座未報到、空心＝空位；攜伴各佔一個點。點桌子切回圓桌卡操作。滑鼠停在點上可看姓名。
+            ● 綠＝已報到、灰＝已入座未報到、空心＝空位；攜伴各佔一個點。點桌子切回圓桌卡操作。滑鼠停在點上可看姓名、職稱與單位。
           </p>
         </div>
       )}
@@ -170,7 +176,7 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
                 </span>
                 {vegetarianSeats(seated) > 0 && <span className="text-xs text-green-700">素 {vegetarianSeats(seated)}</span>}
                 <span className="text-stone-600 flex-1 min-w-64">
-                  {seated.map(nameWithCompanions).join('、') || '（空桌）'}
+                  {seated.map(nameWithDetail).join('、') || '（空桌）'}
                 </span>
               </div>
             );
@@ -198,8 +204,13 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
               </div>
               <ul className="text-sm space-y-1">
                 {seated.map((attendee) => (
-                  <li key={attendee.id} className="flex items-center gap-2">
-                    <span>{nameWithCompanions(attendee)}</span>
+                  <li key={attendee.id} className="flex items-start gap-2">
+                    <span className="min-w-0">
+                      <span>{nameWithCompanions(attendee)}</span>
+                      {titleAndOrg(attendee) && (
+                        <span className="block text-xs text-stone-500 leading-snug">{titleAndOrg(attendee)}</span>
+                      )}
+                    </span>
                     {canWrite && (
                       <select
                         value={String(table.table_no)}
@@ -235,18 +246,8 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
                 </select>
               )}
               {canWrite && !isFull && unassigned.length > 0 && (
-                <select
-                  value=""
-                  onChange={(e) => { if (e.target.value) void assign(e.target.value, table.table_no); }}
-                  className="w-full rounded border border-stone-300 px-2 py-1.5 text-sm text-stone-500"
-                >
-                  <option value="">＋ 安排入座…</option>
-                  {unassigned.map((attendee) => (
-                    <option key={attendee.id} value={attendee.id} disabled={used + seatsOf(attendee) > table.capacity}>
-                      #{attendee.seq_no} {nameWithCompanions(attendee)}
-                    </option>
-                  ))}
-                </select>
+                <SeatPicker tableNo={table.table_no} candidates={unassigned} freeSeats={table.capacity - used}
+                  onPick={(attendeeId) => void assign(attendeeId, table.table_no)} />
               )}
               {canWrite && seated.length === 0 && (
                 <button onClick={() => void removeTable(table)}
