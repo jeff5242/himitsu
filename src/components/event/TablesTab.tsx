@@ -6,6 +6,8 @@ import { attendeeName, titleAndOrg } from '../../lib/attendee';
 import { seatsOf, seatsUsed, vegetarianSeats } from '../../lib/seats';
 import TableFloorView from './TableFloorView';
 import SeatPicker from './SeatPicker';
+import UnassignedTagFilter from './UnassignedTagFilter';
+import { filterByTag, tagCounts } from '../../lib/seatPicker';
 import { useTablesPerRow } from '../../hooks/useTablesPerRow';
 import { tableGridStyle } from '../../lib/tableLayout';
 import type { Attendee, Organization, OrgEvent } from '../../lib/types';
@@ -62,6 +64,10 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
 
   const active = useMemo(() => attendees.filter((a) => !a.removed_at), [attendees]);
   const unassigned = useMemo(() => active.filter((a) => a.table_no === null), [active]);
+  const [tagFilter, setTagFilter] = useState<string | undefined>(undefined);
+  // 選中的身分全排完桌時仍保留篩選，讓使用者看到「都排好了」；名單裡已沒有這個身分才自動取消
+  const activeTag = tagFilter !== undefined && tagCounts(active).some((c) => c.key === tagFilter) ? tagFilter : undefined;
+  const candidates = useMemo(() => filterByTag(unassigned, activeTag), [unassigned, activeTag]);
   const seatsAt = (tableNo: number): number => seatsUsed(byTable.get(tableNo) ?? []);
   // 回覆不克出席：保留桌次，只在名字後標示，座位由工作人員決定要不要釋出
   const nameWithCompanions = (a: Attendee): string =>
@@ -140,6 +146,8 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
           🖥 開啟現場投影頁
         </Link>
       </div>
+
+      <UnassignedTagFilter unassigned={unassigned} selected={activeTag} onSelect={setTagFilter} />
 
       {canWrite && (
         <AddTableForm org={org} event={event} nextNo={(tables.at(-1)?.table_no ?? 0) + 1} onDone={reloadTables} />
@@ -245,8 +253,8 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
                   ))}
                 </select>
               )}
-              {canWrite && !isFull && unassigned.length > 0 && (
-                <SeatPicker tableNo={table.table_no} candidates={unassigned} freeSeats={table.capacity - used}
+              {canWrite && !isFull && candidates.length > 0 && (
+                <SeatPicker tableNo={table.table_no} candidates={candidates} freeSeats={table.capacity - used}
                   onPick={(attendeeId) => void assign(attendeeId, table.table_no)} />
               )}
               {canWrite && seated.length === 0 && (

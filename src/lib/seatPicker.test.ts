@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { MAX_SEAT_OPTIONS, seatOptions } from './seatPicker';
+import { MAX_SEAT_OPTIONS, filterByTag, seatOptions, tagCounts } from './seatPicker';
 import type { Attendee } from './types';
 
 let seq = 0;
@@ -38,5 +38,29 @@ describe('seatOptions（安排入座選人）', () => {
     const result = seatOptions(crowd, '');
     expect(result.shown).toHaveLength(MAX_SEAT_OPTIONS);
     expect(result.hidden).toBe(5);
+  });
+});
+
+describe('身分篩選（未排桌）', () => {
+  const people = [
+    guest('甲', { guest_tag: '農政機構' }),
+    guest('乙', { guest_tag: '貴賓' }),
+    guest('丙', { guest_tag: '農政機構' }),
+    guest('丁'),
+    guest('戊', { category: 'walkin' }),
+  ];
+
+  test('counts each 身分, most first; guests without a tag count as 來賓', () => {
+    expect(tagCounts(people)).toEqual([
+      { key: '農政機構', total: 2 },
+      { key: '來賓', total: 1 },
+      { key: '現場報名', total: 1 },
+      { key: '貴賓', total: 1 },
+    ]);
+  });
+
+  test('keeps only the chosen 身分, or everyone when none is chosen', () => {
+    expect(filterByTag(people, '農政機構').map((a) => a.guest_name)).toEqual(['甲', '丙']);
+    expect(filterByTag(people, undefined)).toHaveLength(5);
   });
 });

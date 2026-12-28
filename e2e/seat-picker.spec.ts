@@ -39,3 +39,34 @@ test('安排入座：輸入單位關鍵字找人，選了就入座並顯示職�
   await page.getByRole('button', { name: '清單' }).click();
   await expect(page.getByText('粘緯豐（總經理・尚禾科技管理顧問有限公司）')).toBeVisible();
 });
+
+test('身分篩選：點農政機構只列出這類未排桌的人，安排入座也只找這類人並顯示身分', async ({ page }) => {
+  const state = base();
+  state.attendees = [
+    { ...guest('林處長', '農業部農糧署', '農政機構', null), guest_title: '處長' } as never,
+    { ...guest('陳課長', '彰化縣政府農業處', '農政機構', null), guest_title: '課長' } as never,
+    { ...guest('王董', '米屋智農', '貴賓', null), guest_title: '董事長' } as never,
+    { ...guest('李總', '尚禾科技', '貴賓', 5) } as never,
+  ];
+  await mockSupabase(page, state);
+  await loginAs(page);
+  await page.goto('/o/miwu/events/ev-1');
+  await page.getByRole('button', { name: '桌次' }).click();
+  await page.getByRole('button', { name: '圓桌卡' }).click();
+
+  const filter = page.getByRole('region', { name: '未排桌身分篩選' });
+  await expect(filter.getByRole('button', { name: /^全部\s*3$/ })).toBeVisible();
+  await filter.getByRole('button', { name: /^農政機構\s*2$/ }).click();
+  await expect(filter).toContainText('「農政機構」未排桌 2 人');
+  await expect(filter).toContainText('處長・農業部農糧署');
+  await expect(filter).not.toContainText('王董');
+
+  await page.getByLabel('桌 1 安排入座').click();
+  const options = page.getByRole('listbox', { name: '桌 1 可安排的來賓' });
+  await expect(options.getByRole('option')).toHaveCount(2);
+  await expect(options.getByRole('option').first()).toContainText('農政機構');
+
+  await filter.getByRole('button', { name: /^全部/ }).click();
+  await page.getByLabel('桌 1 安排入座').click();
+  await expect(page.getByRole('listbox', { name: '桌 1 可安排的來賓' }).getByRole('option')).toHaveCount(3);
+});
