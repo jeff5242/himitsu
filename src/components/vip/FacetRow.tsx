@@ -5,11 +5,13 @@ interface FacetRowProps {
   facets: Facet[];
   selected: string | undefined;
   onSelect: (key: string | undefined) => void;
+  /** 只有一種分類也顯示（身分列用：使用者看不到會以為功能壞掉） */
+  alwaysShow?: boolean;
 }
 
 /** 一列篩選膠囊：「全部」＋各分類（顯示 已報到／總數），可橫向捲動 */
-export default function FacetRow({ label, facets, selected, onSelect }: FacetRowProps) {
-  if (facets.length <= 1) return null;
+export default function FacetRow({ label, facets, selected, onSelect, alwaysShow = false }: FacetRowProps) {
+  if (facets.length === 0 || (facets.length === 1 && !alwaysShow)) return null;
   const pill = (isActive: boolean) =>
     `shrink-0 rounded-full border px-4 py-2 text-base whitespace-nowrap ${isActive
       ? 'border-amber-600 bg-amber-600 font-bold text-white'

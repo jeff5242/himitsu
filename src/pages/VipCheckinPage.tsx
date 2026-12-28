@@ -162,7 +162,7 @@ export default function VipCheckinPage({ mode = 'live' }: VipCheckinPageProps) {
             隱藏已報到
           </label>
         </div>
-        <FacetRow label="身分" facets={facets.tags} selected={filter.tag} onSelect={(tag) => patch({ tag })} />
+        <FacetRow label="身分" facets={facets.tags} selected={filter.tag} onSelect={(tag) => patch({ tag })} alwaysShow />
         <FacetRow label="單位" facets={facets.orgs} selected={filter.org} onSelect={(o) => patch({ org: o })} />
         <FacetRow label="姓氏" facets={facets.surnames} selected={filter.surname}
           onSelect={(surname) => patch({ surname })} />
