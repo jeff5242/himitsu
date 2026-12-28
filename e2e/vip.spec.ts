@@ -154,7 +154,7 @@ test.describe('貴賓報到（假資料）', () => {
   test('正式報到台（拆元件後回歸）：報到、發放、現場報名都會寫入', async ({ page }) => {
     const state: MockState = {
       writes: [], greetings: [], submitted: [],
-      attendees: [guest('陳大華', '二林鎮', '農民', 2)],
+      attendees: [{ ...guest('陳大華', '二林鎮', '農民', 2), guest_mobile: '0912-345-678' } as never],
       pickupItems: [{ id: 'pi-1', key: 'gift', label: '伴手禮', sort: 0 }],
     };
     await mockSupabase(page, state);
@@ -165,6 +165,7 @@ test.describe('貴賓報到（假資料）', () => {
     await page.goto('/o/miwu/events/ev-1');
     await page.getByRole('button', { name: '報到台' }).click();
     const card = page.locator('section', { hasText: '陳大華' });
+    await expect(card).toContainText(/手機末 3 碼\s*678/);
     await card.getByRole('button', { name: '報到', exact: true }).click();
     await expect(card.getByText('✓ 已報到')).toBeVisible();
     await card.getByRole('button', { name: '伴手禮' }).click();

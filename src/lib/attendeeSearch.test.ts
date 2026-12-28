@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { matchesAttendeeQuery } from './attendeeSearch';
+import { matchesAttendeeQuery, mobileTail } from './attendeeSearch';
 import type { Attendee } from './types';
 
 const guest = (overrides: Partial<Attendee> = {}): Attendee => ({
@@ -62,5 +62,20 @@ describe('matchesAttendeeQuery', () => {
   test('space-separated terms must all match', () => {
     expect(matchesAttendeeQuery(guest(), '素 第3桌')).toBe(true);
     expect(matchesAttendeeQuery(guest(), '素 第4桌')).toBe(false);
+  });
+});
+
+describe('mobileTail（報到台核對用手機末 3 碼）', () => {
+  test('guest mobile, ignoring dashes', () => {
+    expect(mobileTail([guest({ guest_mobile: '0912-345-678' })])).toBe('678');
+  });
+
+  test('falls back to the member mobile', () => {
+    expect(mobileTail([member()])).toBe('321');
+  });
+
+  test('returns null when nobody in the card has a mobile', () => {
+    expect(mobileTail([guest({ guest_mobile: null })])).toBeNull();
+    expect(mobileTail([guest({ guest_mobile: '12' })])).toBeNull();
   });
 });

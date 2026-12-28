@@ -23,6 +23,14 @@ export function attendeeMobiles(attendee: Attendee): string[] {
     .filter((digits) => digits.length > 0);
 }
 
+/** 報到台核對用的手機末幾碼（來賓聯絡手機優先，其次會員手機）；沒有手機回 null */
+export const MOBILE_TAIL_DIGITS = 3;
+
+export function mobileTail(attendees: Attendee[], digits = MOBILE_TAIL_DIGITS): string | null {
+  const mobile = attendees.flatMap(attendeeMobiles).find((m) => m.length >= digits);
+  return mobile ? mobile.slice(-digits) : null;
+}
+
 /** 可被文字比對的標籤（皆以去空白的小寫比對） */
 function searchLabels(attendee: Attendee): string[] {
   const identity = attendee.identities;

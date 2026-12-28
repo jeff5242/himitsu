@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ATTENDEE_SEARCH_PLACEHOLDER, matchesAttendeeQuery } from '../../lib/attendeeSearch';
+import { ATTENDEE_SEARCH_PLACEHOLDER, matchesAttendeeQuery, mobileTail } from '../../lib/attendeeSearch';
 import type { FormEvent, ReactNode } from 'react';
 import { attendeeAffiliation, categoryLabel, groupByPerson } from '../../lib/attendee';
 import type { PersonGroup } from '../../lib/attendee';
@@ -102,7 +102,11 @@ export default function CheckinDesk(props: CheckinDeskProps) {
               className={`bg-white rounded-xl shadow p-4 space-y-2 border-l-4 ${allCheckedIn ? 'border-green-600' : 'border-stone-200'}`}>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-lg font-black">{group.name}</span>
-                {group.mobile && <span className="text-sm text-stone-500">{group.mobile}</span>}
+                {mobileTail(group.attendees) && (
+                  <span className="text-sm rounded bg-stone-100 px-2 py-0.5 text-stone-700">
+                    手機末 3 碼 <b className="font-mono tabular-nums">{mobileTail(group.attendees)}</b>
+                  </span>
+                )}
                 {group.attendees.length > 1 && (
                   <span className="text-xs rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 font-bold">
                     {group.attendees.length} 身分
