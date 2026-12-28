@@ -72,9 +72,9 @@ describe('buildVipIndex facets', () => {
 describe('filterVip', () => {
   const attendees = [
     guest('王小明', { guest_tag: '貴賓', guest_org: '米屋智農', checked_in_at: '2026-12-20T10:00:00Z' }),
-    guest('王大華', { guest_tag: '農民', guest_org: '後壁鄉' }),
+    guest('王大華', { guest_tag: '農民', guest_org: '後壁鄉', guest_mobile: '0912-345-678' }),
     guest('陳阿土', { guest_tag: '農民', guest_org: '後壁鄉' }),
-    guest('林小美', { guest_tag: '農民', guest_org: '新營區' }),
+    guest('林小美', { guest_tag: '農民', guest_org: '新營區', guest_mobile: '0988123456' }),
   ];
   const { entries } = buildVipIndex(attendees, checkedIn);
   const names = (filter: Parameters<typeof filterVip>[1]) =>
@@ -95,6 +95,30 @@ describe('filterVip', () => {
 
   test('hides checked-in guests when asked', () => {
     expect(names({ hideCheckedIn: true })).toEqual(['王大華', '陳阿土', '林小美']);
+  });
+
+  test('searches 手機 by full number, last digits, or with dashes and spaces', () => {
+    expect(names({ query: '0912345678' })).toEqual(['王大華']);
+    expect(names({ query: '678' })).toEqual(['王大華']);
+    expect(names({ query: '0912-345' })).toEqual(['王大華']);
+    expect(names({ query: '0988 123 456' })).toEqual(['林小美']);
+  });
+
+  test('needs at least 3 digits before matching 手機', () => {
+    expect(names({ query: '09' })).toEqual([]);
+  });
+
+  test('searches 手機 saved on the member record', () => {
+    const member = guest('', {
+      guest_name: null, identity_id: 'i1',
+      identities: {
+        id: 'i1', kind: 'individual_member', title: null,
+        persons: { id: 'p1', name: '張會員', mobile: '0933111222' },
+        legal_entities: null, memberships: [],
+      },
+    } as Partial<Attendee>);
+    const index = buildVipIndex([member], checkedIn);
+    expect(filterVip(index.entries, { query: '111222' }, checkedIn).map((e) => e.name)).toEqual(['張會員']);
   });
 });
 

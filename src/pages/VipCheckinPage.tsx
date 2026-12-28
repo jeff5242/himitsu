@@ -153,7 +153,7 @@ export default function VipCheckinPage({ mode = 'live' }: VipCheckinPageProps) {
 
         <div className="flex flex-wrap items-center gap-3">
           <input value={filter.query ?? ''} onChange={(e) => patch({ query: e.target.value })}
-            placeholder="🔍 搜尋姓名／單位／身分" aria-label="搜尋貴賓"
+            placeholder="🔍 搜尋姓名／單位／身分／手機" aria-label="搜尋貴賓"
             className="flex-1 min-w-60 rounded-xl border border-stone-300 px-4 py-3 text-lg" />
           <label className="inline-flex items-center gap-2 text-base">
             <input type="checkbox" checked={filter.hideCheckedIn ?? false}

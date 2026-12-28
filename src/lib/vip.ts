@@ -1,5 +1,6 @@
 // 貴賓報到畫面的純函式：身分／單位／姓氏篩選面板與計數、祝福詞設定解析
 import { attendeeAffiliation, attendeeName } from './attendee';
+import { attendeeMobiles } from './attendeeSearch';
 import { KIND_LABELS } from './labels';
 import type { Attendee } from './types';
 
@@ -113,6 +114,17 @@ export function buildVipIndex(attendees: Attendee[], isCheckedIn: CheckedInFn):
   return { entries, facets };
 }
 
+/** 手機至少 3 碼才比對；可輸入完整號碼、末幾碼，或帶連字號／空白 */
+const MIN_MOBILE_DIGITS = 3;
+const MOBILE_INPUT = /^[\d\s+-]+$/;
+
+function matchesVipKeyword(entry: VipEntry, keyword: string): boolean {
+  if ([entry.name, entry.org, entry.tag].some((text) => text.toLowerCase().includes(keyword))) return true;
+  const digits = keyword.replace(/\D/g, '');
+  return MOBILE_INPUT.test(keyword) && digits.length >= MIN_MOBILE_DIGITS
+    && attendeeMobiles(entry.attendee).some((mobile) => mobile.includes(digits));
+}
+
 export function filterVip(entries: VipEntry[], filter: VipFilter, isCheckedIn: CheckedInFn): VipEntry[] {
   const keyword = (filter.query ?? '').trim().toLowerCase();
   return entries.filter((e) =>
@@ -120,7 +132,7 @@ export function filterVip(entries: VipEntry[], filter: VipFilter, isCheckedIn: C
     (!filter.org || e.orgBucket === filter.org) &&
     (!filter.surname || e.surname === filter.surname) &&
     (!filter.hideCheckedIn || !isCheckedIn(e.attendee)) &&
-    (!keyword || [e.name, e.org, e.tag].some((text) => text.toLowerCase().includes(keyword))));
+    (!keyword || matchesVipKeyword(e, keyword)));
 }
 
 /** 設定中心 vip.greeting_phrases（json 字串陣列）→ 可用祝福詞；格式不對就用預設 */
