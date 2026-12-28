@@ -75,5 +75,5 @@ EPIC-1 已全數驗收（SQL 測試全 PASS＋正式站人工實測；桌次追�
 - [x] L39 貴賓報到手機搜尋＋桌次找人（米屋 12/28）—— 不需 SQL；貴賓報到畫面搜尋框可輸入手機（≥3 碼、末碼、帶連字號／空白，`filterVip` 沿用 `attendeeMobiles`）；桌次圓桌卡「安排入座」改為可輸入關鍵字的選人清單 `SeatPicker`（沿用名單搜尋 `matchesAttendeeQuery`，最多列 30 筆、坐不下的人不能選），圓桌卡／清單顯示「職稱・單位」、平面圖滑鼠提示也帶（`titleAndOrg`）＋E2E `seat-picker.spec.ts`
 - [x] L40 桌次依身分劃位（米屋 12/28）—— 不需 SQL；桌次頁上方「未排桌身分」篩選（`UnassignedTagFilter`，身分沿用貴賓報到的 `vipTagOf`：來賓看身分標籤、未填＝來賓、會員看身分種類、現場報名），點一個身分列出這類未排桌的人（最多 100 位）、圓桌卡「安排入座」也只找這類人；安排入座清單、圓桌卡已入座的人、清單檢視都顯示身分膠囊（`TagChip`）；只有一種身分時篩選列照樣顯示並附說明（米屋會以為壞掉）；`tagCounts`／`filterByTag` 在 `src/lib/seatPicker.ts`
 - [x] L41 貴賓報到卡片清楚顯示身分、單位、職稱（米屋 12/28）—— 不需 SQL；`VipCard` 身分膠囊加大加粗，單位與職稱分兩行、標籤＋深色字（沒填顯示「—」），單位改用 `attendeeOrgName`（不再帶會員職稱重複）；上方「身分」篩選列只有一種身分也顯示（`FacetRow` 的 `alwaysShow`，單位、姓氏列維持兩種以上才顯示）
-- [x] L42 報到台卡片顯示手機末 3 碼（米屋 12/28：方便工作人員核對）—— 不需 SQL；`mobileTail`（`src/lib/attendeeSearch.ts`，來賓聯絡手機優先、其次會員手機、去連字號）取代原本只對會員顯示的完整手機；練習報到台共用 `CheckinDesk` 一起生效
+- [x] L42 報到台卡片顯示手機末 3 碼（米屋 12/28：方便工作人員核對）—— 不需 SQL；`mobileTail`（`src/lib/attendeeSearch.ts`，來賓聯絡手機優先、其次會員手機、去連字號）取代原本只對會員顯示的完整手機；練習報到台共用 `CheckinDesk` 一起生效；貴賓報到卡片也加「手機　末 3 碼 678」一列（沒填顯示「—」）
 - SQL 測試可在本機跑：docker 起 `public.ecr.aws/supabase/postgres` 後須補 GoTrue 欄位與新版 auth.uid()（讀 request.jwt.claims），否則權限檢查全失敗

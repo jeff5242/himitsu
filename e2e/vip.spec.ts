@@ -10,7 +10,7 @@ test.describe('貴賓報到（假資料）', () => {
   test('篩選、報到、歡迎卡桌號、祝福＋簽名、祝福牆', async ({ page }) => {
     const state: MockState = {
       attendees: [
-        { ...guest('王小明', '米屋智農', '貴賓', 1), guest_title: '董事長' } as never,
+        { ...guest('王小明', '米屋智農', '貴賓', 1), guest_title: '董事長', guest_mobile: '0912-345-678' } as never,
         guest('李美華', '米屋智農', '貴賓', 1, true),
         guest('陳大華', '後壁鄉', '農民', 5),
         guest('陳阿土', '後壁鄉', '農民', 5),
@@ -41,6 +41,8 @@ test.describe('貴賓報到（假資料）', () => {
     await expect(card.locator('dd').first()).toHaveText('米屋智農');
     await expect(card.locator('dd').nth(1)).toHaveText('董事長');
     await expect(page.locator('article', { hasText: '林小美' }).locator('dd').nth(1)).toHaveText('—');
+    await expect(card.locator('dd').nth(2)).toHaveText(/末 3 碼\s*678/);
+    await expect(page.locator('article', { hasText: '林小美' }).locator('dd').nth(2)).toHaveText('—');
 
     // 報到 → 歡迎卡顯示桌號與桌名
     await card.getByRole('button', { name: '貴賓報到' }).click();

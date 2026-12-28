@@ -5,6 +5,7 @@ import { useOrg } from '../hooks/useOrg';
 import { useCheckinQueue } from '../hooks/useCheckinQueue';
 import { buildVipIndex, filterVip, parseGreetingPhrases } from '../lib/vip';
 import { attendeeOrgName, attendeeTitle } from '../lib/attendee';
+import { mobileTail } from '../lib/attendeeSearch';
 import { PRACTICE_TABLE_LABELS, practiceRoster, withPracticeCheckins } from '../lib/practice';
 import type { VipEntry, VipFilter } from '../lib/vip';
 import FacetRow from '../components/vip/FacetRow';
@@ -212,6 +213,12 @@ function VipCard({ entry, isQueued, canCheckin, onCheckIn, onReopen }: VipCardPr
         <dd className="font-bold text-stone-800">{attendeeOrgName(attendee) || '—'}</dd>
         <dt className="text-sm text-stone-400 pt-0.5">職稱</dt>
         <dd className="text-stone-800">{attendeeTitle(attendee) || '—'}</dd>
+        <dt className="text-sm text-stone-400 pt-0.5">手機</dt>
+        <dd className="text-stone-800">
+          {mobileTail([attendee])
+            ? <>末 3 碼 <b className="font-mono tabular-nums">{mobileTail([attendee])}</b></>
+            : '—'}
+        </dd>
       </dl>
       <p className="text-lg">
         🍽️ {attendee.table_no !== null ? `第 ${attendee.table_no} 桌` : '未排桌'}
