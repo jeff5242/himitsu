@@ -31,6 +31,19 @@ describe('matchesAttendeeQuery', () => {
     expect(matchesAttendeeQuery(guest(), '0911')).toBe(false);
   });
 
+  test('short digits match the last digits only, so 059 does not hit 0912-059-699', () => {
+    const middle = guest({ guest_mobile: '0912-059-699' });
+    const tail = guest({ guest_mobile: '0955-123-059' });
+    expect(matchesAttendeeQuery(middle, '059')).toBe(false);
+    expect(matchesAttendeeQuery(tail, '059')).toBe(true);
+    expect(matchesAttendeeQuery(guest(), '345')).toBe(false);
+  });
+
+  test('digits starting with 09 match the start of the number', () => {
+    expect(matchesAttendeeQuery(guest(), '0912')).toBe(true);
+    expect(matchesAttendeeQuery(guest(), '0912-34')).toBe(true);
+  });
+
   test('finds members by their person mobile even when stored with dashes', () => {
     expect(matchesAttendeeQuery(member(), '0987654321')).toBe(true);
     expect(matchesAttendeeQuery(member(), '654-321')).toBe(true);

@@ -104,6 +104,11 @@ describe('filterVip', () => {
     expect(names({ query: '0988 123 456' })).toEqual(['林小美']);
   });
 
+  test('3 digits match the last digits of 手機, not the middle', () => {
+    expect(names({ query: '345' })).toEqual([]);
+    expect(names({ query: '456' })).toEqual(['林小美']);
+  });
+
   test('needs at least 3 digits before matching 手機', () => {
     expect(names({ query: '09' })).toEqual([]);
   });

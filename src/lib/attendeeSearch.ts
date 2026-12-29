@@ -23,6 +23,19 @@ export function attendeeMobiles(attendee: Attendee): string[] {
     .filter((digits) => digits.length > 0);
 }
 
+/**
+ * 手機比對：09 開頭＝從號碼開頭比（也接受剛好是末碼）；其他＝只比末碼。
+ * 不做「號碼中間包含」，否則輸入末 3 碼 059 會找到 0912-059-699 這種中間有 059 的人。
+ */
+export function mobileMatchesDigits(mobile: string, digits: string): boolean {
+  if (digits.length < MIN_MOBILE_DIGITS) return false;
+  if (digits.startsWith('09') && mobile.startsWith(digits)) return true;
+  return mobile.endsWith(digits);
+}
+
+const hasMobileMatching = (attendee: Attendee, digits: string): boolean =>
+  attendeeMobiles(attendee).some((mobile) => mobileMatchesDigits(mobile, digits));
+
 /** 報到台核對用的手機末幾碼（來賓聯絡手機優先，其次會員手機）；沒有手機回 null */
 export const MOBILE_TAIL_DIGITS = 3;
 
@@ -71,12 +84,11 @@ function matchesTerm(attendee: Attendee, labels: string[], term: string): boolea
     if (String(attendee.seq_no) === term) return true;
     const memberNo = attendee.identities?.memberships[0]?.member_no ?? '';
     if (memberNo.includes(term)) return true;
-    return term.length >= MIN_MOBILE_DIGITS && attendeeMobiles(attendee).some((m) => m.includes(term));
+    return hasMobileMatching(attendee, term);
   }
   // 「0912-345」這種帶連字號的手機也能找
   const termDigits = digitsOf(term);
-  if (/^[\d+-]+$/.test(term) && termDigits.length >= MIN_MOBILE_DIGITS
-      && attendeeMobiles(attendee).some((m) => m.includes(termDigits))) return true;
+  if (/^[\d+-]+$/.test(term) && hasMobileMatching(attendee, termDigits)) return true;
   return labels.some((label) => label.includes(term));
 }
 
