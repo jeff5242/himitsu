@@ -56,6 +56,23 @@ export function categoryLabel(attendee: Attendee): string | null {
   return attendee.guest_tag ? `來賓·${attendee.guest_tag}` : '來賓';
 }
 
+/** 身分（guest_tag）只對來賓列有意義：會員列顯示會籍種類、現場報名固定顯示「現場報名」 */
+export function canEditGuestTag(attendee: Attendee): boolean {
+  return attendee.category === 'guest' && !attendee.identities;
+}
+
+/** 名單上來賓已用過的身分，用得多的排前面（編輯時的下拉建議，避免打錯字多出一種身分） */
+export function guestTagOptions(attendees: Attendee[]): string[] {
+  const counts = new Map<string, number>();
+  for (const attendee of attendees) {
+    const tag = attendee.guest_tag?.trim();
+    if (tag && canEditGuestTag(attendee)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh-Hant'))
+    .map(([tag]) => tag);
+}
+
 export interface PersonGroup {
   /** person id 或（來賓）attendee id */
   key: string;

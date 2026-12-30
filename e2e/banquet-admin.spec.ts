@@ -74,6 +74,31 @@ test('名單編輯：來賓可改姓名、單位；姓名不可空白', async ({
   await expect(page.getByText('其他活動名單上的這個人也會一起改')).toHaveCount(0);
 });
 
+test('名單編輯：來賓可改身分，清空就變回「來賓」', async ({ page }) => {
+  const state = base();
+  state.attendees = [
+    { ...guest('陳圓融', '米屋智農股份有限公司', '米屋關係人及親友', 3), seq_no: 1 } as never,
+    { ...guest('李總', '農會', '農會及農業公協會', 3), seq_no: 2 } as never,
+  ];
+  await mockSupabase(page, state);
+  await loginAs(page);
+  await page.goto('/o/miwu/events/ev-1');
+  await page.getByRole('button', { name: '編輯' }).first().click();
+  await expect(page.getByLabel('身分')).toHaveValue('米屋關係人及親友');
+  // 下拉建議列出名單上已有的身分，避免打錯字
+  await expect(page.locator('datalist#guest-tag-options option[value="農會及農業公協會"]')).toBeAttached();
+
+  await page.getByLabel('身分').fill('農會及農業公協會');
+  await page.getByRole('button', { name: '儲存' }).click();
+  await expect.poll(() => (state.attendees[0] as { guest_tag: string | null }).guest_tag).toBe('農會及農業公協會');
+  await expect(page.getByText('來賓·農會及農業公協會')).toHaveCount(2);
+
+  await page.getByRole('button', { name: '編輯' }).first().click();
+  await page.getByLabel('身分').fill('');
+  await page.getByRole('button', { name: '儲存' }).click();
+  await expect.poll(() => (state.attendees[0] as { guest_tag: string | null }).guest_tag).toBeNull();
+});
+
 test('名單編輯：只改備註不呼叫改名', async ({ page }) => {
   const state = base();
   state.attendees = [{ ...guest('王董', '米屋智農', '貴賓', 3), seq_no: 1 } as never];

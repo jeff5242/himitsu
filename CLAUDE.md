@@ -79,4 +79,5 @@ EPIC-1 已全數驗收（SQL 測試全 PASS＋正式站人工實測；桌次追�
 - [x] L43 手機搜尋只比末碼（米屋 12/29：輸入末 3 碼 059 卻跑出手機中間有 059 的人）—— 不需 SQL；`mobileMatchesDigits`（`src/lib/attendeeSearch.ts`）：09 開頭從號碼開頭比、其他只比末碼，不再比號碼中間；貴賓報到、報到台、名單、安排入座共用
 - [x] L44 桌次顯示序號、清單一人一列（米屋 12/30）—— 不需 SQL；圓桌卡與清單名字前加灰色「#序號」（`SeqNo`），平面圖滑鼠提示改「#序號 姓名（職稱・單位）」（`seqName`）；清單檢視從頓號連成一串改為每桌一個清單、一人一列
 - [x] L45 現場投影頁列表顯示序號（米屋 12/30）—— 不需 SQL；`/screen` 列表每人一列、名字前加「#序號」，找桌框改「輸入姓名或序號找桌…」，序號完全相同才標亮（`matchesScreenQuery`，`src/lib/tableScreen.ts`）＋E2E
+- [x] L46 名單編輯可改身分（米屋 12/30）—— 不需 SQL（沿用 events.write 的 UPDATE，guest_tag 上限 20 字）；`GuestDetailEditor` 加「身分」欄，只有來賓列顯示（`canEditGuestTag`：會員列顯示會籍種類、現場報名固定），下拉建議名單上已有的身分、用得多的排前面（`guestTagOptions`），清空＝顯示「來賓」＋E2E
 - SQL 測試可在本機跑：docker 起 `public.ecr.aws/supabase/postgres` 後須補 GoTrue 欄位與新版 auth.uid()（讀 request.jwt.claims），否則權限檢查全失敗

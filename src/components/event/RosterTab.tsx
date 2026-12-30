@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import GuestImportCard from './GuestImportCard';
 import ImportByCategoryCard from './ImportByCategoryCard';
 import GuestDetailEditor from './GuestDetailEditor';
+import { guestTagOptions } from '../../lib/attendee';
 import AttendeeRow from './AttendeeRow';
 import type { AttendeeRowActions } from './AttendeeRow';
 import { buildGuestCsv, exportFileName, isAbsent } from '../../lib/guestExport';
@@ -36,6 +37,7 @@ export default function RosterTab({ org, event, attendees, canWrite, onChanged }
     [view, present, absent, query],
   );
   const [editingId, setEditingId] = useState<string | null>(null);
+  const tagOptions = useMemo(() => guestTagOptions(attendees), [attendees]);
 
   const update = async (attendee: Attendee, patch: Partial<Attendee>, failLabel: string) => {
     const { data, error } = await supabase.from('event_attendees').update(patch).eq('id', attendee.id).select();
@@ -103,7 +105,7 @@ export default function RosterTab({ org, event, attendees, canWrite, onChanged }
         {visible.map((attendee) => (
           <AttendeeRow key={attendee.id} attendee={attendee} canWrite={canWrite} actions={actions}>
             {editingId === attendee.id && (
-              <GuestDetailEditor attendee={attendee}
+              <GuestDetailEditor attendee={attendee} tagOptions={tagOptions}
                 onDone={async (error) => {
                   if (error) { setNotice(error); return; }
                   setNotice(null);

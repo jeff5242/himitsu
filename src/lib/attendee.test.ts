@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, editableNameOrg, groupByPerson, rollCallParts, seqName, titleAndOrg } from './attendee';
+import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, editableNameOrg, groupByPerson, rollCallParts, seqName, titleAndOrg, canEditGuestTag, guestTagOptions } from './attendee';
 import type { Attendee } from './types';
 
 function makeAttendee(overrides: Partial<Attendee>): Attendee {
@@ -169,5 +169,28 @@ describe('名單上的會員姓名、單位', () => {
 describe('seqName（桌次畫面：序號＋姓名）', () => {
   test('puts the serial number before the name', () => {
     expect(seqName(makeAttendee({ category: 'guest', guest_name: '李蒼郎', seq_no: 12 }))).toBe('#12 李蒼郎');
+  });
+});
+
+describe('canEditGuestTag（名單編輯可改身分）', () => {
+  test('guest rows can edit 身分', () => {
+    expect(canEditGuestTag(makeAttendee({ category: 'guest', guest_name: '甲', guest_tag: '貴賓' }))).toBe(true);
+  });
+
+  test('member and walk-in rows show a fixed label, so 身分 is not editable', () => {
+    expect(canEditGuestTag(makeAttendee({ identity_id: 'i1', identities: memberIdentity('p1', '林代表') }))).toBe(false);
+    expect(canEditGuestTag(makeAttendee({ category: 'walkin', guest_name: '乙' }))).toBe(false);
+  });
+});
+
+describe('guestTagOptions（身分下拉建議）', () => {
+  test('distinct non-empty 身分 of guest rows, most used first', () => {
+    const rows = [
+      makeAttendee({ category: 'guest', guest_name: 'a', guest_tag: '農政機構' }),
+      makeAttendee({ category: 'guest', guest_name: 'b', guest_tag: '貴賓' }),
+      makeAttendee({ category: 'guest', guest_name: 'c', guest_tag: '貴賓' }),
+      makeAttendee({ category: 'guest', guest_name: 'd', guest_tag: null }),
+    ];
+    expect(guestTagOptions(rows)).toEqual(['貴賓', '農政機構']);
   });
 });

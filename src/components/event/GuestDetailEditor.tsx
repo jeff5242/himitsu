@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { supabase } from '../../lib/supabase';
-import { editableNameOrg } from '../../lib/attendee';
+import { canEditGuestTag, editableNameOrg } from '../../lib/attendee';
 import type { Attendee } from '../../lib/types';
 
 // rename_attendee 的錯誤碼 → 給秘書看的話
@@ -16,16 +16,20 @@ const RENAME_ERRORS: Record<string, string> = {
 
 interface GuestDetailEditorProps {
   attendee: Attendee;
+  /** 身分欄的下拉建議（名單上已有的身分） */
+  tagOptions?: string[];
   /** 成功傳 null；失敗傳錯誤訊息 */
   onDone: (error: string | null) => Promise<void>;
 }
 
-/** 名單列的詳細欄位編輯：姓名、單位（連到會員的列，會員資料一起改：rename_attendee）、職稱、聯絡手機、葷素、攜伴人數、接駁、備註（增加攜伴若超過桌子容量，DB 會擋） */
-export default function GuestDetailEditor({ attendee, onDone }: GuestDetailEditorProps) {
+/** 名單列的詳細欄位編輯：姓名、單位（連到會員的列，會員資料一起改：rename_attendee）、身分（只有來賓列）、職稱、聯絡手機、葷素、攜伴人數、接駁、備註（增加攜伴若超過桌子容量，DB 會擋） */
+export default function GuestDetailEditor({ attendee, tagOptions = [], onDone }: GuestDetailEditorProps) {
   const isLinkedToMember = attendee.identities !== null || !!attendee.person_id;
   const [initial] = useState(() => editableNameOrg(attendee));
   const [name, setName] = useState(initial.name);
   const [org, setOrg] = useState(initial.org);
+  const isTagEditable = canEditGuestTag(attendee);
+  const [tag, setTag] = useState(attendee.guest_tag ?? '');
   const [title, setTitle] = useState(attendee.guest_title ?? '');
   const [mobile, setMobile] = useState(attendee.guest_mobile ?? '');
   const [diet, setDiet] = useState(attendee.diet ?? '');
@@ -48,6 +52,8 @@ export default function GuestDetailEditor({ attendee, onDone }: GuestDetailEdito
       }
     }
     const { data, error } = await supabase.from('event_attendees').update({
+      // 身分清空＝null，畫面顯示「來賓」
+      ...(isTagEditable ? { guest_tag: tag.trim() || null } : {}),
       guest_title: title.trim() || null, guest_mobile: mobile.trim() || null,
       diet: diet.trim() || null, companions, needs_shuttle: needsShuttle, note: note.trim() || null,
     }).eq('id', attendee.id).select();
@@ -62,6 +68,15 @@ export default function GuestDetailEditor({ attendee, onDone }: GuestDetailEdito
         className="w-28 rounded border border-stone-300 px-2 py-1" />
       <input value={org} onChange={(e) => setOrg(e.target.value)} placeholder="單位" aria-label="單位" maxLength={100}
         className="w-40 rounded border border-stone-300 px-2 py-1" />
+      {isTagEditable && (
+        <>
+          <input value={tag} onChange={(e) => setTag(e.target.value)} placeholder="身分（例：農政機構）" aria-label="身分" maxLength={20}
+            list="guest-tag-options" className="w-44 rounded border border-stone-300 px-2 py-1" />
+          <datalist id="guest-tag-options">
+            {tagOptions.map((option) => <option key={option} value={option} />)}
+          </datalist>
+        </>
+      )}
       <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="職稱" aria-label="職稱"
         className="w-28 rounded border border-stone-300 px-2 py-1" />
       <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="聯絡手機" aria-label="聯絡手機"
