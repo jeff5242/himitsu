@@ -85,3 +85,25 @@ test('身分篩選：點農政機構只列出這類未排桌的人，安排入�
   await page.getByLabel('桌 1 安排入座').click();
   await expect(page.getByRole('listbox', { name: '桌 1 可安排的來賓' }).getByRole('option')).toHaveCount(3);
 });
+
+test('現場投影頁列表：一人一列，名字前有序號，輸入序號也能找到', async ({ page }) => {
+  const state = base();
+  state.attendees = [
+    { ...guest('林處長', '農業部農糧署', '農政機構', 1), guest_title: '處長' } as never,
+    { ...guest('王董', '米屋智農', '貴賓', 1) } as never,
+  ];
+  const seqOf = (index: number): number => (state.attendees[index] as { seq_no: number }).seq_no;
+  await mockSupabase(page, state);
+  await loginAs(page);
+  await page.goto('/o/miwu/events/ev-1/screen');
+  await page.getByRole('button', { name: '列表' }).click();
+
+  const table1 = page.locator('section', { hasText: '桌 1' }).first().getByRole('listitem');
+  await expect(table1).toHaveCount(2);
+  await expect(table1.nth(0)).toHaveText(new RegExp(`^#${seqOf(0)}\\s*林處長$`));
+  await expect(table1.nth(1)).toHaveText(new RegExp(`^#${seqOf(1)}\\s*王董$`));
+
+  await page.getByPlaceholder('輸入姓名或序號找桌…').fill(`#${seqOf(1)}`);
+  await expect(table1.nth(1)).toHaveClass(/bg-amber-400/);
+  await expect(table1.nth(0)).not.toHaveClass(/bg-amber-400/);
+});

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useOrg } from '../hooks/useOrg';
 import { attendeeName } from '../lib/attendee';
+import { matchesScreenQuery } from '../lib/tableScreen';
 import TableFloorView from '../components/event/TableFloorView';
 import { useTablesPerRow } from '../hooks/useTablesPerRow';
 import { tableGridStyle } from '../lib/tableLayout';
@@ -85,7 +86,7 @@ export default function TableScreenPage() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="輸入姓名找桌…"
+          placeholder="輸入姓名或序號找桌…"
           className="ml-auto rounded-lg bg-stone-800 border border-stone-600 px-4 py-2 text-lg placeholder-stone-500"
         />
       </div>
@@ -106,12 +107,12 @@ export default function TableScreenPage() {
               </p>
               <ul className="mt-2 space-y-1 text-xl leading-relaxed">
                 {seated.map((attendee) => {
-                  const name = attendeeName(attendee);
-                  const isHit = highlight !== '' && name.includes(highlight);
+                  const isHit = matchesScreenQuery(attendee, highlight);
                   return (
                     <li key={attendee.id}
                       className={isHit ? 'bg-amber-400 text-stone-900 font-black rounded px-2' : ''}>
-                      {name}
+                      <span className={`mr-2 text-lg tabular-nums ${isHit ? '' : 'text-stone-400'}`}>#{attendee.seq_no}</span>
+                      {attendeeName(attendee)}
                     </li>
                   );
                 })}
