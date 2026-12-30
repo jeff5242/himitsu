@@ -9,6 +9,7 @@ import SeatPicker from './SeatPicker';
 import UnassignedTagFilter from './UnassignedTagFilter';
 import { filterByTag, tagCounts } from '../../lib/seatPicker';
 import TagChip from './TagChip';
+import SeqNo from './SeqNo';
 import { useTablesPerRow } from '../../hooks/useTablesPerRow';
 import { tableGridStyle } from '../../lib/tableLayout';
 import type { Attendee, Organization, OrgEvent } from '../../lib/types';
@@ -179,17 +180,20 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
                   {seatsUsed(seated)}／{table.capacity}
                 </span>
                 {vegetarianSeats(seated) > 0 && <span className="text-xs text-green-700">素 {vegetarianSeats(seated)}</span>}
-                <span className="text-stone-600 flex-1 min-w-64">
-                  {seated.length === 0 && '（空桌）'}
-                  {seated.map((attendee, index) => (
-                    <span key={attendee.id}>
-                      {index > 0 && '、'}
-                      {nameWithCompanions(attendee)}
-                      <TagChip attendee={attendee} />
-                      {titleAndOrg(attendee) && `（${titleAndOrg(attendee)}）`}
-                    </span>
-                  ))}
-                </span>
+                {seated.length === 0 ? (
+                  <span className="text-stone-600 flex-1 min-w-64">（空桌）</span>
+                ) : (
+                  <ul className="text-stone-600 basis-full sm:basis-auto flex-1 min-w-64 space-y-0.5" aria-label={`桌 ${table.table_no} 的來賓`}>
+                    {seated.map((attendee) => (
+                      <li key={attendee.id}>
+                        <SeqNo attendee={attendee} />
+                        <span className="text-stone-800">{nameWithCompanions(attendee)}</span>
+                        <TagChip attendee={attendee} />
+                        {titleAndOrg(attendee) && `（${titleAndOrg(attendee)}）`}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             );
           })}
@@ -218,6 +222,7 @@ export default function TablesTab({ org, event, attendees, canWrite, onChanged }
                 {seated.map((attendee) => (
                   <li key={attendee.id} className="flex items-start gap-2">
                     <span className="min-w-0">
+                      <SeqNo attendee={attendee} />
                       <span>{nameWithCompanions(attendee)}</span>
                       <TagChip attendee={attendee} />
                       {titleAndOrg(attendee) && (

@@ -25,6 +25,11 @@ export function attendeeOrgName(attendee: Attendee): string {
   return attendee.guest_org?.trim() || attendee.identities?.legal_entities?.name || '';
 }
 
+/** 桌次畫面的「序號＋姓名」，例：#12 李蒼郎（序號同名單、匯出檔） */
+export function seqName(attendee: Attendee): string {
+  return `#${attendee.seq_no} ${attendeeName(attendee)}`;
+}
+
 /** 唱名名單的唸法順序：單位 → 職稱 → 姓名（空白的略過） */
 export function rollCallParts(attendee: Attendee): string[] {
   return [attendeeOrgName(attendee), attendeeTitle(attendee), attendeeName(attendee)]

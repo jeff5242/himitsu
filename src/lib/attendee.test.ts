@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, editableNameOrg, groupByPerson, rollCallParts, titleAndOrg } from './attendee';
+import { attendanceStats, attendeeAffiliation, attendeeName, categoryLabel, editableNameOrg, groupByPerson, rollCallParts, seqName, titleAndOrg } from './attendee';
 import type { Attendee } from './types';
 
 function makeAttendee(overrides: Partial<Attendee>): Attendee {
@@ -163,5 +163,11 @@ describe('名單上的會員姓名、單位', () => {
     });
     expect(editableNameOrg(individual)).toEqual({ name: '張會員', org: '芳苑鄉' });
     expect(editableNameOrg(memberRow({ guest_org: '彰化農產二廠' })).org).toBe('彰化農產二廠');
+  });
+});
+
+describe('seqName（桌次畫面：序號＋姓名）', () => {
+  test('puts the serial number before the name', () => {
+    expect(seqName(makeAttendee({ category: 'guest', guest_name: '李蒼郎', seq_no: 12 }))).toBe('#12 李蒼郎');
   });
 });

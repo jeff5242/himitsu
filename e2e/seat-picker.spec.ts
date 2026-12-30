@@ -32,6 +32,8 @@ test('安排入座：輸入單位關鍵字找人，選了就入座並顯示職�
   await options.getByRole('button', { name: /粘緯豐/ }).click();
   await expect.poll(() => (state.attendees[0] as { table_no: number | null }).table_no).toBe(5);
   await expect(page.getByText('總經理・尚禾科技管理顧問有限公司')).toBeVisible();
+  // 圓桌卡名字前有序號
+  await expect(page.locator('section', { hasText: '桌 5' }).first()).toContainText(/#\d+\s*粘緯豐/);
   // 只有一種身分（都是來賓）時，篩選列仍顯示並附說明
   const filter = page.getByRole('region', { name: '未排桌身分篩選' });
   await expect(filter).toContainText('只有一種身分');
@@ -41,7 +43,13 @@ test('安排入座：輸入單位關鍵字找人，選了就入座並顯示職�
   await expect(page.getByRole('listbox', { name: '桌 1 可安排的來賓' }).getByRole('option')).toHaveCount(1);
 
   await page.getByRole('button', { name: '清單' }).click();
-  await expect(page.getByText(/粘緯豐\s*來賓\s*（總經理・尚禾科技管理顧問有限公司）/)).toBeVisible();
+  // 清單一人一列，名字前有序號
+  const listed = page.getByRole('list', { name: '桌 5 的來賓' }).getByRole('listitem');
+  await expect(listed).toHaveCount(1);
+  await expect(listed.first()).toHaveText(/^#\d+\s*粘緯豐\s*來賓\s*（總經理・尚禾科技管理顧問有限公司）$/);
+
+  await page.getByRole('button', { name: '平面圖' }).click();
+  await expect(page.locator('[title^="#"][title*=" 粘緯豐（總經理・尚禾科技管理顧問有限公司）"]').first()).toBeAttached();
 });
 
 test('身分篩選：點農政機構只列出這類未排桌的人，安排入座也只找這類人並顯示身分', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { attendeeName, titleAndOrg } from '../../lib/attendee';
+import { attendeeName, seqName, titleAndOrg } from '../../lib/attendee';
 import { seatsOf, seatsUsed } from '../../lib/seats';
 import { tableGridStyle } from '../../lib/tableLayout';
 import type { Attendee } from '../../lib/types';
@@ -19,10 +19,10 @@ interface TableFloorViewProps {
 
 const SEAT_RADIUS_PERCENT = 44;
 
-/** 滑鼠停留提示：姓名（職稱・單位） */
+/** 滑鼠停留提示：#序號 姓名（職稱・單位） */
 function nameWithDetail(attendee: Attendee): string {
   const detail = titleAndOrg(attendee);
-  return detail ? `${attendeeName(attendee)}（${detail}）` : attendeeName(attendee);
+  return detail ? `${seqName(attendee)}（${detail}）` : seqName(attendee);
 }
 
 /** 宴會廳平面圖：圓桌＋環狀座位點——綠＝已報到、實灰＝入座未報到、空心＝空位 */
